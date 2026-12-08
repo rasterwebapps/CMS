@@ -287,5 +287,71 @@ class PermissionControllerTest {
 
         verify(appRoleRepository, never()).findByPermissionCode(anyString());
     }
+
+    @Test
+    void updateTierToTier3HoldOnlyShouldNotRevokeFromCollegeAdmin() throws Exception {
+        Permission perm = new Permission("CASH_SETTLEMENT_OVERRIDE", "Grant Settlement Admin Override", "FINANCE", "desc");
+        perm.setId(99L);
+        perm.setTier(4);
+
+        AppRole collegeAdmin = new AppRole("COLLEGE_ADMIN", "College Admin", 4, false, null);
+        collegeAdmin.setId(12L);
+        collegeAdmin.getPermissions().add(perm);
+
+        when(permissionRepository.findById(99L)).thenReturn(Optional.of(perm));
+        when(appRoleRepository.findByPermissionCode("CASH_SETTLEMENT_OVERRIDE"))
+            .thenReturn(List.of(collegeAdmin));
+
+        // Preview impact for T4 -> T3 should report 0 revocations
+        String previewBody = json.writeValueAsString(List.of(java.util.Map.of("id", 99, "tier", 3)));
+        mockMvc.perform(post("/permissions/tier-impact")
+                .with(jwt().jwt(j -> j.claim("preferred_username", "dev")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(previewBody))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(0));
+
+        // Applying T4 -> T3 keeps permission on College Admin (level 4)
+        mockMvc.perform(put("/permissions/99/tier")
+                .with(jwt().jwt(j -> j.claim("preferred_username", "dev")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tier\":3}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.tier").value(3));
+
+        assertThat(collegeAdmin.getPermissions()).contains(perm);
+        verify(appRoleRepository, never()).save(collegeAdmin);
+    }
+
+    @Test
+    void updateTierToTier2ShouldRevokeFromCollegeAdminWhileKeepingSupportAdmin() throws Exception {
+        Permission perm = new Permission("FINANCE_LEGACY_BACKFILL_RUN", "Run Legacy Fee Demand Backfill", "FINANCE", "desc");
+        perm.setId(100L);
+        perm.setTier(4);
+
+        AppRole collegeAdmin = new AppRole("COLLEGE_ADMIN", "College Admin", 4, false, null);
+        collegeAdmin.setId(12L);
+        collegeAdmin.getPermissions().add(perm);
+
+        AppRole supportAdmin = new AppRole("SUPPORT_ADMIN", "Support Admin", 2, true, null);
+        supportAdmin.setId(2L);
+        supportAdmin.getPermissions().add(perm);
+
+        when(permissionRepository.findById(100L)).thenReturn(Optional.of(perm));
+        when(appRoleRepository.findByPermissionCode("FINANCE_LEGACY_BACKFILL_RUN"))
+            .thenReturn(List.of(supportAdmin, collegeAdmin));
+
+        mockMvc.perform(put("/permissions/100/tier")
+                .with(jwt().jwt(j -> j.claim("preferred_username", "dev")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tier\":2}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.tier").value(2));
+
+        assertThat(collegeAdmin.getPermissions()).doesNotContain(perm);
+        verify(appRoleRepository).save(collegeAdmin);
+        assertThat(supportAdmin.getPermissions()).contains(perm);
+        verify(appRoleRepository, never()).save(supportAdmin);
+    }
 }
 

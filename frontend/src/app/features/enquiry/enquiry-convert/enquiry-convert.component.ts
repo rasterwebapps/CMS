@@ -399,9 +399,9 @@ export class EnquiryConvertComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private loadBranding(): void {
-    this.settingsService.getAll().subscribe({
-      next: (configs) => {
-        const val = (key: string) => configs.find(c => c.configKey === key)?.configValue || null;
+    this.settingsService.getPublicFlags().subscribe({
+      next: (flags) => {
+        const val = (key: string) => flags[key] || null;
         this.collegeName.set(val('college.name'));
         this.collegeAddress.set(val('college.address'));
         this.collegePhone.set(val('college.phone'));

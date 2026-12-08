@@ -67,6 +67,9 @@ public class PasswordChangeService {
             .orElseThrow(() -> new ResourceNotFoundException("User not found: " + username));
         String keycloakUserId = appUser.getKeycloakUserId();
         if (keycloakUserId == null || keycloakUserId.isBlank()) {
+            keycloakUserId = keycloakAdminService.findUserIdByUsername(username).orElse(null);
+        }
+        if (keycloakUserId == null || keycloakUserId.isBlank()) {
             throw new IllegalStateException("This account is not linked to a Keycloak identity — contact an administrator.");
         }
 
@@ -81,8 +84,8 @@ public class PasswordChangeService {
         // Correct current password — clear any throttle history for this user.
         attempts.remove(username);
 
-        keycloakAdminService.resetPassword(keycloakUserId, request.newPassword());
-        keycloakAdminService.logoutUserSessions(keycloakUserId);
+        keycloakAdminService.resetPassword(keycloakUserId, username, request.newPassword());
+        keycloakAdminService.logoutUserSessions(keycloakUserId, username);
     }
 
     private void checkNotLocked(String username) {

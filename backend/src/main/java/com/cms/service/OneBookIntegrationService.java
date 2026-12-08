@@ -39,7 +39,10 @@ import com.cms.model.FeeRefund;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+
+import com.cms.repository.PaymentReceiptRepository;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -65,6 +68,9 @@ public class OneBookIntegrationService {
     private final String minioEndpoint;
     private final String minioBucket;
     private final RestClient restClient = RestClient.create();
+
+    @Autowired(required = false)
+    private PaymentReceiptRepository paymentReceiptRepo;
 
     public OneBookIntegrationService(
             OneBookConfigService config,
@@ -174,6 +180,13 @@ public class OneBookIntegrationService {
             throw new IllegalStateException(
                     "Cannot transmit refund to OneBook from status: " + refund.getStatus());
         }
+
+        // Decision #9 & Cheque Clearance Guardrail: Enforce Settlement-First / Clearance-First before OneBook transmission
+        if (paymentReceiptRepo != null && refund.getOriginalReceiptNumber() != null) {
+            paymentReceiptRepo.findByReceiptNumber(refund.getOriginalReceiptNumber())
+                    .ifPresent(FeeRefundService::assertReceiptEligibleForRefundPayout);
+        }
+
         assertIntegrationReady();
 
         if ("ENQUIRY".equals(refund.getEntityType())) {

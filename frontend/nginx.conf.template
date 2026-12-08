@@ -65,6 +65,8 @@ server {
         # Disable upstream compression so sub_filter can read the body
         proxy_set_header Accept-Encoding   "";
         # Rewrite canonical URLs back to the browser's actual origin
+        # (proxy_redirect handles 3xx Location headers; sub_filter handles bodies)
+        proxy_redirect  https://${KEYCLOAK_CANONICAL_HOST}/ https://$http_host/;
         sub_filter      'https://${KEYCLOAK_CANONICAL_HOST}' 'https://$http_host';
         sub_filter_once off;
         sub_filter_types text/html application/json;

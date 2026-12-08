@@ -27,6 +27,12 @@ export class GuardianFeeService {
     return this.http.get<PenaltyResponse | null>(`${this.baseUrl}/${studentId}/fee-penalties`);
   }
 
+  getWardInstruments(studentId: number): Observable<import('../finance/instruments/payment-instrument.model').PaymentInstrumentSummary[]> {
+    return this.http.get<import('../finance/instruments/payment-instrument.model').PaymentInstrumentSummary[]>(
+      `${this.baseUrl}/${studentId}/fee-instruments`
+    );
+  }
+
   /** Creates a Razorpay order for a guardian-chosen amount (custom/partial allowed) -- the
    *  returned razorpayOrderId/razorpayKeyId are then handed to Razorpay's hosted Checkout.js.
    *  Payment is only actually confirmed asynchronously by the backend webhook, never by this

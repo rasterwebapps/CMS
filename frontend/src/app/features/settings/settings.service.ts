@@ -11,6 +11,10 @@ export class SettingsService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/system-configurations`;
 
+  getPublicFlags(): Observable<Record<string, string>> {
+    return this.http.get<Record<string, string>>(`${this.baseUrl}/flags`);
+  }
+
   getAll(): Observable<SystemConfiguration[]> {
     return this.http.get<SystemConfiguration[]>(this.baseUrl);
   }

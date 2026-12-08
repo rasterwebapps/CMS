@@ -9,19 +9,130 @@
     />
   }
 
+  <!-- Provisional Instrument Acknowledgment Slip overlay (Cheque / DD) -->
+  @if (ackSlip()) {
+    <cms-instrument-ack-dialog
+      [slip]="ackSlip()"
+      (closed)="doneWithAckSlip()"
+    />
+  }
+
+  <!-- Audited Late-Fee Penalty Waiver modal -->
+  @if (waiveTarget(); as wt) {
+    <div class="sfd-confirm-overlay" (click)="waiveTarget.set(null)" role="presentation">
+      <div class="sfd-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="waive-title" (click)="$event.stopPropagation()">
+        <h3 id="waive-title" class="sfd-confirm-modal__title">Waive Late-Fee Penalty</h3>
+        <p class="sfd-confirm-modal__sub">
+          Waiving <strong>{{ wt.totalPenalty | inr }}</strong> for <strong>{{ wt.installmentLabel }}</strong> ({{ wt.overdueDays }} overdue day(s)). This action is permanently logged in the audit trail.
+        </p>
+        <div class="field-group">
+          <label class="field-label" for="waive-reason-input">Waiver Reason (min 5 characters) <span class="field-required">*</span></label>
+          <textarea id="waive-reason-input" class="field-textarea" rows="3" [(ngModel)]="waiveReason"
+                    placeholder="e.g. Bank/Accounts clearing delay or approved replacement cheque"></textarea>
+        </div>
+        <div class="sfd-confirm-actions">
+          <button type="button" class="btn-cancel" (click)="waiveTarget.set(null)">Cancel</button>
+          <button type="button" class="btn-submit" [disabled]="waiving() || waiveReason.trim().length < 5" (click)="submitWaivePenalty()">
+            @if (waiving()) { Waiving… } @else { Confirm Waiver }
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Standalone Collect Late-Fee Penalty modal -->
+  @if (collectPenaltyTarget(); as cp) {
+    <div class="sfd-confirm-overlay" (click)="collectPenaltyTarget.set(null)" role="presentation">
+      <div class="sfd-confirm-modal sfd-confirm-modal--wide" role="dialog" aria-modal="true" aria-labelledby="collect-penalty-title" (click)="$event.stopPropagation()">
+        <h3 id="collect-penalty-title" class="sfd-confirm-modal__title">Collect Late-Fee Penalty</h3>
+        <p class="sfd-confirm-modal__sub">
+          Collecting <strong>{{ cp.totalPenalty | inr }}</strong> for <strong>{{ cp.installmentLabel }}</strong>
+          @if (cp.lateFeeType === 'FLAT') {
+            (Flat Late Fee).
+          } @else {
+            ({{ cp.overdueDays }} overdue day(s) &times; {{ cp.dailyRate | inr }}/day@if ((cp.graceDays ?? 0) > 0) {, {{ cp.graceDays }}d grace}).
+          }
+          Issues an official sequential receipt (<code>RCP-...</code>).
+        </p>
+
+        <form [formGroup]="penaltyForm" (ngSubmit)="submitCollectPenalty()" class="sfd-penalty-form">
+          <div class="form-row">
+            <div class="field-group">
+              <label class="field-label" for="pen-date">Payment Date <span class="field-required">*</span></label>
+              <input id="pen-date" class="field-input" type="date" formControlName="paymentDate"
+                     [class.field-input--error]="penaltyForm.get('paymentDate')?.invalid && penaltyForm.get('paymentDate')?.touched" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="pen-mode">Mode <span class="field-required">*</span></label>
+              <select id="pen-mode" class="field-select" formControlName="paymentMode"
+                      [class.field-input--error]="penaltyForm.get('paymentMode')?.invalid && penaltyForm.get('paymentMode')?.touched">
+                <option value="" disabled>Select mode</option>
+                @for (mode of penaltyPaymentModes; track mode) {
+                  <option [value]="mode">{{ getPaymentModeLabel(mode) }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          @if (isPenaltyCashMode()) {
+            <div class="field-group">
+              <label class="field-label">Denomination Breakdown <span class="field-required">*</span></label>
+              <app-cash-denomination
+                [expectedAmount]="cp.totalPenalty"
+                (validChange)="penaltyDenomValid.set($event)" />
+            </div>
+          }
+
+          <div class="field-group">
+            <label class="field-label" for="pen-ref">
+              Transaction Reference
+              @if (isPenaltyRefRequired()) { <span class="field-required">*</span> }
+            </label>
+            <input id="pen-ref" class="field-input" formControlName="transactionReference" placeholder="UTR / Reference No."
+                   [class.field-input--error]="penaltyForm.get('transactionReference')?.invalid && penaltyForm.get('transactionReference')?.touched" />
+            @if (isPenaltyRefRequired()) {
+              <p class="field-hint">Required for UPI and Bank Transfer</p>
+            }
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="pen-remarks">Remarks</label>
+            <textarea id="pen-remarks" class="field-textarea" formControlName="remarks" rows="2" placeholder="Optional notes"></textarea>
+          </div>
+
+          <div class="sfd-confirm-actions">
+            <button type="button" class="btn-cancel" (click)="collectPenaltyTarget.set(null)">Cancel</button>
+            <button type="submit" class="btn-submit"
+                    [disabled]="collectingPenalty() || penaltyForm.invalid || (isPenaltyCashMode() && !penaltyDenomValid())">
+              @if (collectingPenalty()) { Collecting… } @else { Collect {{ cp.totalPenalty | inr }} }
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
   <!-- ── Confirm modal ──────────────────────────────────────────────────────── -->
   @if (showConfirmModal()) {
-    <div class="sfd-confirm-overlay" (click)="showConfirmModal.set(false)">
-      <div class="sfd-confirm-modal" (click)="$event.stopPropagation()">
+    <div class="sfd-confirm-overlay" (click)="showConfirmModal.set(false)" role="presentation">
+      <div class="sfd-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-pay-title" (click)="$event.stopPropagation()">
         <div class="sfd-confirm-modal__icon">
            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none"
                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
              <path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/>
            </svg>
         </div>
-        <h3 class="sfd-confirm-modal__title">{{ advanceMode() ? 'Confirm Advance Payment' : 'Confirm Payment' }}</h3>
+        <h3 id="confirm-pay-title" class="sfd-confirm-modal__title">
+          @if (isInstrumentMode()) {
+            Confirm Cheque / DD Submission
+          } @else {
+            {{ advanceMode() ? 'Confirm Advance Payment' : 'Confirm Payment' }}
+          }
+        </h3>
         <p class="sfd-confirm-modal__sub">
-          @if (advanceMode()) {
+          @if (isInstrumentMode()) {
+            Issues a provisional Acknowledgment Slip (ACK-YYYY-NNNNN). Fee will be marked Paid and official Receipt generated only after bank clearance.
+          } @else if (advanceMode()) {
             This covers future semester fees — payment cannot be undone.
           } @else {
             Verify the details — this cannot be undone.
@@ -39,7 +150,7 @@
           @if (excessPreviewAmount() > 0) {
             <div class="sfd-confirm-row">
               <span class="sfd-confirm-row__label">Excess (auto-refund)</span>
-              <strong class="sfd-confirm-row__val" style="color: var(--cms-warning);">₹{{ excessPreviewAmount() | number:'1.0-0' }}</strong>
+              <strong class="sfd-confirm-row__val text-warning">₹{{ excessPreviewAmount() | number:'1.0-0' }}</strong>
             </div>
           }
           <div class="sfd-confirm-row">
@@ -106,7 +217,7 @@
       <div>
         <strong>Term-wise fee setup could not be initialized</strong>
         <p>No finalized fee data was found linked to this student. Ensure fee finalization was completed before the student was converted.</p>
-        <button class="btn-retry" (click)="retryInit()">Retry</button>
+        <button type="button" class="btn-retry" (click)="retryInit()">Retry</button>
       </div>
     </div>
 
@@ -116,16 +227,46 @@
     @if (allocation(); as alloc) {
       <div id="tour-student-summary" class="sfd-strip anim-rise">
         <div class="sfd-strip__left">
-          <span class="sfd-strip__name">{{ alloc.studentName }}</span>
-          @if (alloc.rollNumber) {
-            <span class="sfd-strip__roll">({{ alloc.rollNumber }})</span>
+          <div class="sfd-strip__primary">
+            <span class="sfd-strip__name">{{ alloc.studentName }}</span>
+            @if (alloc.rollNumber) {
+              <span class="sfd-strip__roll">({{ alloc.rollNumber }})</span>
+            }
+            <span class="sfd-strip__dot">·</span>
+            <span class="sfd-strip__prog">{{ alloc.programName }}</span>
+            <span class="sfd-strip__dot">·</span>
+            <cms-status-badge [status]="alloc.status" />
+            <span class="sfd-strip__dot">·</span>
+            <span class="sfd-strip__finalized">By {{ alloc.finalizedBy }}</span>
+          </div>
+          @if (alloc.admissionCategory || alloc.admissionNumber || alloc.academicYearName) {
+            <div class="sfd-strip__meta">
+              @if (alloc.admissionCategory) {
+                <cms-type-badge
+                  [value]="alloc.admissionCategory"
+                  [label]="formatAdmissionCategory(alloc.admissionCategory)"
+                />
+              }
+              @if (alloc.admissionCategory && (alloc.admissionNumber || alloc.academicYearName)) {
+                <span class="sfd-strip__dot">·</span>
+              }
+              @if (alloc.admissionNumber) {
+                <span class="sfd-strip__meta-item">
+                  <span class="sfd-strip__meta-lbl">Adm. No:</span>
+                  <span class="sfd-strip__meta-val mono">{{ alloc.admissionNumber }}</span>
+                </span>
+              }
+              @if (alloc.admissionNumber && alloc.academicYearName) {
+                <span class="sfd-strip__dot">·</span>
+              }
+              @if (alloc.academicYearName) {
+                <span class="sfd-strip__meta-item">
+                  <span class="sfd-strip__meta-lbl">Academic Year:</span>
+                  <span class="sfd-strip__meta-val">{{ alloc.academicYearName }}</span>
+                </span>
+              }
+            </div>
           }
-          <span class="sfd-strip__dot">·</span>
-          <span class="sfd-strip__prog">{{ alloc.programName }}</span>
-          <span class="sfd-strip__dot">·</span>
-          <cms-status-badge [status]="alloc.status" />
-          <span class="sfd-strip__dot">·</span>
-          <span class="sfd-strip__finalized">By {{ alloc.finalizedBy }}</span>
         </div>
         <div class="sfd-strip__stats">
           <div class="sfd-stat">
@@ -136,10 +277,22 @@
             <span class="sfd-stat__lbl">Paid</span>
             <span class="sfd-stat__val mono text-green">{{ totalPaid() | inr }}</span>
           </div>
+          @if (pendingClearanceAmount() > 0) {
+            <div class="sfd-stat sfd-stat--clearance">
+              <span class="sfd-stat__lbl">In Clearance</span>
+              <span class="sfd-stat__val mono text-warning">{{ pendingClearanceAmount() | inr }}</span>
+            </div>
+          }
           <div class="sfd-stat" [class.sfd-stat--due]="totalOutstanding() > 0">
             <span class="sfd-stat__lbl">Outstanding</span>
             <span class="sfd-stat__val mono" [class.text-red]="totalOutstanding() > 0">{{ totalOutstanding() | inr }}</span>
           </div>
+          @if (totalUnpaidPenalty() > 0) {
+            <div class="sfd-stat sfd-stat--penalty">
+              <span class="sfd-stat__lbl">Late Fee</span>
+              <span class="sfd-stat__val mono text-warning">{{ totalUnpaidPenalty() | inr }}</span>
+            </div>
+          }
           @if (alloc.discountAmount > 0) {
             <div class="sfd-stat">
               <span class="sfd-stat__lbl">Discount</span>
@@ -155,8 +308,8 @@
             <line x1="16" y1="17" x2="8" y2="17"/>
           </svg>
           History
-          @if (receiptGroups().length > 0) {
-            <span class="history-trigger-badge">{{ receiptGroups().length }}</span>
+          @if (receiptGroups().length + studentInstruments().length > 0) {
+            <span class="history-trigger-badge">{{ receiptGroups().length + studentInstruments().length }}</span>
           }
         </button>
       </div>
@@ -198,6 +351,7 @@
                 {{ row.label }}
                 @if (row.isNext) { <span class="next-pill">Next →</span> }
                 @if (!row.isPaid && isOverdue(row.dueDate)) { <span class="overdue-pill">Overdue</span> }
+                @if (row.hasPendingCheque) { <span class="pending-cheque-pill">Cheque Pending</span> }
               </span>
               <span class="sem-due align-right mono">{{ row.dueDate ? (row.dueDate | appDate:'short') : '—' }}</span>
               <span class="sem-fee align-right mono">{{ row.fee | inr:false:false }}</span>
@@ -210,7 +364,7 @@
               <span class="sem-badge align-center"
                     [class.sem-badge--paid]="row.isPaid"
                     [class.sem-badge--partial]="!row.isPaid && row.paid > 0"
-                    [class.sem-badge--overdue]="!row.isPaid && isOverdue(row.dueDate)"
+                    [class.sem-badge--overdue]="!row.isPaid && row.paid === 0 && isOverdue(row.dueDate)"
                     [class.sem-badge--pending]="!row.isPaid && row.paid === 0 && !isOverdue(row.dueDate)">
                 {{ row.isPaid ? 'Paid' : row.paid > 0 ? 'Partial' : isOverdue(row.dueDate) ? 'Overdue' : 'Pending' }}
               </span>
@@ -232,11 +386,62 @@
 
         @if (totalOutstanding() > 0) {
           <div class="cascade-note">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;">
+            <svg class="cascade-note__icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
             </svg>
             Payment fills <strong>{{ nextDueSemester()?.installmentLabel }}</strong> first, then cascades down.
+          </div>
+        }
+
+        @if (penalties().length > 0) {
+          <div class="sfd-penalty-card">
+            <div class="sfd-penalty-card__hdr">Late-Fee Penalties</div>
+            @for (p of penalties(); track p.id) {
+              <div class="sfd-penalty-row">
+                <div class="sfd-penalty-row__info">
+                  <strong>{{ p.installmentLabel }}</strong>
+                  <span class="sfd-inst-bank">
+                    @if (p.lateFeeType === 'FLAT') {
+                      &middot; Flat Late Fee &middot; <span class="mono">{{ p.totalPenalty | inr }}</span>
+                    } @else {
+                      &middot; {{ p.overdueDays }} day(s) &times; {{ p.dailyRate | inr }}/day &middot; <span class="mono">{{ p.totalPenalty | inr }}</span>
+                    }
+                    @if ((p.graceDays ?? 0) > 0) {
+                      &middot; Grace: {{ p.graceDays }}d
+                    }
+                  </span>
+                  @if (p.isWaived) {
+                    <span class="sfd-inst-badge sfd-inst-badge--cleared">Waived</span>
+                    @if (p.waiveReason) {
+                      <div class="sfd-inst-bank">Waived by {{ p.waivedBy }}: {{ p.waiveReason }}</div>
+                    }
+                  } @else if (p.isPaid) {
+                    <span class="sfd-inst-badge sfd-inst-badge--cleared">Paid</span>
+                    @if (p.receiptNumber) {
+                      <button type="button" class="sfd-receipt-link mono" (click)="printPenaltyReceiptByNumber(p.receiptNumber)">
+                        {{ p.receiptNumber }}
+                      </button>
+                    }
+                  } @else {
+                    <span class="sfd-inst-badge sfd-inst-badge--bounced">Unpaid</span>
+                    @if (p.isFrozen) {
+                      <span class="sfd-inst-badge sfd-inst-badge--cancelled">Accrual Frozen</span>
+                    }
+                  }
+                </div>
+                @if (!p.isPaid && !p.isWaived) {
+                  <div class="sfd-penalty-row__actions">
+                    @if (canCollectFee()) {
+                      <button type="button" class="sfd-mini-btn sfd-mini-btn--primary" (click)="openCollectPenaltyModal(p)">Collect Penalty</button>
+                    }
+                    @if (canWaivePenalty()) {
+                      <button type="button" class="sfd-mini-btn" (click)="openWaivePenaltyModal(p)">Waive Penalty</button>
+                    }
+                  </div>
+                }
+              </div>
+            }
           </div>
         }
       </div>
@@ -258,7 +463,21 @@
           }
         </div>
 
-        @if (hasAdvanceScope()) {
+        @if (totalUnpaidPenalty() > 0) {
+          <div class="sfd-penalty-reminder" role="note">
+            <span class="sfd-penalty-reminder__dot" aria-hidden="true"></span>
+            <span>
+              <strong>{{ totalUnpaidPenalty() | inr }}</strong> unpaid late-fee penalty pending &mdash; collect or waive in the Late-Fee Penalties section.
+            </span>
+          </div>
+        }
+
+        @if (!canCollectFee()) {
+          <div class="sfd-readonly-notice">
+            You have view-only access to student fees. Fee collection requires the <code>FEE_COLLECT</code> permission.
+          </div>
+        } @else {
+          @if (hasAdvanceScope()) {
           <div class="advance-toggle" [class.advance-toggle--on]="advanceMode()">
             <button type="button" class="advance-toggle__btn" (click)="toggleAdvanceMode()" [attr.aria-pressed]="advanceMode()">
               <span class="advance-toggle__track">
@@ -321,10 +540,9 @@
 
             @if (showExcessOption()) {
               <div class="field-group">
-                <label class="excess-check">
-                  <input type="checkbox" formControlName="allowExcess" />
-                  <span>Allow payment above total outstanding (bank excess)</span>
-                </label>
+                <mat-checkbox color="primary" formControlName="allowExcess" class="excess-check">
+                  Allow payment above total outstanding (bank excess)
+                </mat-checkbox>
                 <p class="field-hint">For bank-disbursed payments (DD / Bank Transfer) that exceed dues. The excess auto-generates a refund voucher that cannot be cancelled or rejected — only paid out.</p>
                 @if (excessPreviewAmount() > 0) {
                   <p class="field-warning">₹{{ excessPreviewAmount() | number:'1.0-0' }} exceeds total outstanding and will be auto-refunded.</p>
@@ -343,11 +561,11 @@
 
             <div class="field-group">
               <label class="field-label">
-                Transaction Reference
+                {{ isInstrumentMode() ? (form.get('paymentMode')?.value === 'CHEQUE' ? '6-Digit Cheque Number' : 'Demand Draft (DD) Number') : 'Transaction Reference' }}
                 @if (isTransactionRefRequired()) { <span class="field-required">*</span> }
               </label>
               <input class="field-input" formControlName="transactionReference"
-                     placeholder="UTR / Cheque No."
+                     [placeholder]="form.get('paymentMode')?.value === 'CHEQUE' ? 'Enter 6-digit Cheque No.' : 'UTR / Reference No.'"
                      [class.field-input--error]="form.get('transactionReference')?.invalid && form.get('transactionReference')?.touched" />
               @if (isTransactionRefRequired()) {
                 <p class="field-hint">Required for UPI, Bank Transfer, Cheque, DD</p>
@@ -356,6 +574,36 @@
                 <p class="field-error">Transaction reference is required</p>
               }
             </div>
+
+            @if (isInstrumentMode()) {
+              <div class="sfd-deferred-callout" role="note">
+                <span class="material-symbols-outlined">schedule</span>
+                <span>
+                  <strong>Deferred Realization:</strong> Submitting a Cheque / DD issues a Provisional Acknowledgment Slip (<code>ACK-...</code>).
+                  Student balance updates to <strong>Paid</strong> and an official receipt (<code>RCP-...</code>) is issued only after bank clearance.
+                </span>
+              </div>
+              <div class="form-row">
+                <div class="field-group">
+                  <label class="field-label">Issuing Bank Name <span class="field-required">*</span></label>
+                  <input class="field-input" formControlName="instrumentBankName" placeholder="e.g. SBI, HDFC Bank, Canara Bank" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label">Branch / IFSC</label>
+                  <input class="field-input" formControlName="instrumentBranch" placeholder="Optional branch name" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field-group">
+                  <label class="field-label">Instrument Date <span class="field-required">*</span></label>
+                  <input class="field-input" type="date" formControlName="instrumentDate" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label">Drawer / Account Holder Name <span class="field-required">*</span></label>
+                  <input class="field-input" formControlName="drawerName" placeholder="Name printed on Cheque / DD (Student or Parent)" />
+                </div>
+              </div>
+            }
 
             <div class="field-group">
               <label class="field-label">Remarks</label>
@@ -370,6 +618,8 @@
                   All Fees Cleared
                 } @else if (!advanceMode() && collectibleNowOutstanding() === 0) {
                   No Fees Due This Term
+                } @else if (isInstrumentMode()) {
+                  Record Cheque / DD
                 } @else {
                   {{ advanceMode() ? 'Collect Advance' : 'Collect Payment' }}
                 }
@@ -378,6 +628,7 @@
 
           </form>
         </div>
+        }
       </div>
     </div>
 
@@ -397,8 +648,8 @@
             <line x1="16" y1="17" x2="8" y2="17"/>
           </svg>
           <span>Payment History</span>
-          @if (receiptGroups().length > 0) {
-            <span class="sfd-flyout__count">{{ receiptGroups().length }}</span>
+          @if (receiptGroups().length + studentInstruments().length > 0) {
+            <span class="sfd-flyout__count">{{ receiptGroups().length + studentInstruments().length }}</span>
           }
         </div>
         <button type="button" class="sfd-flyout__close" (click)="historyOpen.set(false)" aria-label="Close">
@@ -411,15 +662,68 @@
 
       <div class="sfd-flyout__body">
 
-        @if (receiptGroups().length === 0 && creditApplications().length === 0) {
+        @if (receiptGroups().length === 0 && creditApplications().length === 0 && studentInstruments().length === 0) {
           <div class="empty-receipts">
-            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
-                 stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity:0.3;">
+            <svg class="empty-receipts__icon" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
               <polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/>
               <line x1="16" y1="17" x2="8" y2="17"/>
             </svg>
             <p>No payments recorded yet</p>
+          </div>
+        }
+
+        @if (studentInstruments().length > 0) {
+          <div class="sfd-inst-section">
+            <h4 class="sfd-inst-section__title">Cheques &amp; Demand Drafts ({{ studentInstruments().length }})</h4>
+            <table class="ph-table">
+              <thead>
+                <tr>
+                  <th>Submitted</th>
+                  <th>Ack / Receipt</th>
+                  <th>Instrument</th>
+                  <th class="amount-col">Amount (₹)</th>
+                  <th>Status</th>
+                  <th class="actions-col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (inst of studentInstruments(); track inst.id) {
+                  <tr>
+                    <td class="mono">{{ inst.submittedDate | appDate:'short' }}</td>
+                    <td>
+                      <div class="mono">{{ inst.acknowledgmentNumber }}</div>
+                      @if (inst.receiptNumber) {
+                        <div class="sfd-inst-rcp mono">→ {{ inst.receiptNumber }}</div>
+                      }
+                    </td>
+                    <td>
+                      <div>{{ inst.instrumentType === 'DEMAND_DRAFT' ? 'DD' : 'Cheque' }} <span class="mono">#{{ inst.instrumentNumber }}</span></div>
+                      <div class="sfd-inst-bank">{{ inst.bankName }}</div>
+                    </td>
+                    <td class="amount-col mono">{{ inst.amount | inr:false:false }}</td>
+                    <td>
+                      <span class="sfd-inst-badge"
+                            [class.sfd-inst-badge--cleared]="inst.status === 'CLEARED'"
+                            [class.sfd-inst-badge--bounced]="inst.status === 'BOUNCED'"
+                            [class.sfd-inst-badge--cancelled]="inst.status === 'CANCELLED_RETURNED'">
+                        {{ formatInstrumentStatus(inst.status) }}
+                      </span>
+                      @if (inst.bankReturnMemoRef) {
+                        <div class="sfd-inst-bank">Memo: {{ inst.bankReturnMemoRef }}</div>
+                      }
+                    </td>
+                    <td class="actions-col">
+                      <button type="button" class="sfd-mini-btn" (click)="printAckSlipForInstrument(inst)">Ack Slip</button>
+                      @if (inst.status === 'BOUNCED') {
+                        <button type="button" class="sfd-mini-btn sfd-mini-btn--danger" (click)="printBounceMemoForInstrument(inst)">Dishonour Memo</button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           </div>
         }
 
@@ -438,35 +742,67 @@
             </thead>
             <tbody>
               @for (g of allReceiptGroupsSorted(); track g.receiptNumber) {
-                <tr [class.ph-row--refund]="g.receiptType === 'REFUND'">
+                <tr [class.ph-row--refund]="g.receiptType === 'REFUND'"
+                    [class.ph-row--bounced]="g.receiptType === 'CHEQUE_BOUNCE'"
+                    [class.ph-row--reversed-payment]="g.receiptType === 'PAYMENT' && g.instrumentStatus === 'BOUNCED'">
                   <td>{{ g.paymentDate | appDate }}</td>
-                  <td><span class="code-value">{{ g.receiptNumber }}</span></td>
                   <td>
-                    @if (g.receiptType === 'REFUND') {
+                    <div class="ph-receipt-cell">
+                      <span class="code-value">{{ g.receiptNumber }}</span>
+                      @if (g.receiptType === 'PAYMENT' && g.instrumentStatus === 'PENDING_CLEARANCE') {
+                        <span class="cms-badge cms-badge--soft-amber ph-sub-badge">Pending Clearance</span>
+                      } @else if (g.receiptType === 'PAYMENT' && g.instrumentStatus === 'CLEARED') {
+                        <span class="cms-badge cms-badge--soft-green ph-sub-badge">Cleared</span>
+                      } @else if (g.receiptType === 'PAYMENT' && g.instrumentStatus === 'BOUNCED') {
+                        <span class="cms-badge cms-badge--soft-red ph-sub-badge">Bounced</span>
+                      }
+                    </div>
+                  </td>
+                  <td>
+                    @if (g.receiptType === 'CHEQUE_BOUNCE') {
+                      <span class="cms-badge cms-badge--soft-red ph-type-badge">Cheque Bounced</span>
+                    } @else if (g.receiptType === 'REFUND') {
                       <span class="cms-badge cms-badge--soft-amber ph-type-badge">Refund</span>
                     } @else if (g.receiptType === 'ENQUIRY_PAYMENT') {
                       <span class="cms-badge cms-badge--soft-blue ph-type-badge">Pre-Admission</span>
+                    } @else if (g.receiptType === 'LATE_FEE') {
+                      <span class="cms-badge cms-badge--soft-amber ph-type-badge">Late Fee</span>
+                    } @else if (g.instrumentStatus === 'BOUNCED') {
+                      <span class="cms-badge cms-badge--soft-red ph-type-badge">Reversed</span>
                     } @else {
                       <span class="cms-badge cms-badge--soft-green ph-type-badge">Payment</span>
                     }
                   </td>
                   <td class="amount-col">
-                    <span class="cell-currency" [class.text-red]="g.receiptType === 'REFUND'">
-                      @if (g.receiptType === 'REFUND') { − }{{ absAmount(g) | inr:false:false }}
+                    <span class="cell-currency"
+                          [class.text-red]="g.receiptType === 'REFUND' || g.receiptType === 'CHEQUE_BOUNCE'"
+                          [class.ph-amount--reversed]="g.receiptType === 'PAYMENT' && g.instrumentStatus === 'BOUNCED'">
+                      @if (g.receiptType === 'REFUND' || g.receiptType === 'CHEQUE_BOUNCE') { − }{{ absAmount(g) | inr:false:false }}
                     </span>
                   </td>
                   <td>{{ g.paymentMode | paymentModeLabel }}</td>
-                  <td class="text-muted" style="font-size:0.82rem;">
-                    @if (g.receiptType === 'REFUND') {
+                  <td class="text-muted ph-details-cell">
+                    @if (g.receiptType === 'CHEQUE_BOUNCE') {
+                      <div>Against <span class="code-value">{{ g.originalReceiptNumber || '—' }}</span></div>
+                      @if (g.bankReturnMemoRef || g.bounceReason) {
+                        <div class="ph-bounce-meta">
+                          @if (g.bankReturnMemoRef) { Memo: {{ g.bankReturnMemoRef }} }
+                          @if (g.bankReturnMemoRef && g.bounceReason) { · }
+                          @if (g.bounceReason) { {{ g.bounceReason }} }
+                        </div>
+                      }
+                    } @else if (g.receiptType === 'REFUND') {
                       Against <span class="code-value">{{ g.originalReceiptNumber || '—' }}</span>
                     } @else {
                       {{ installmentSummaryFor(g) }}
                     }
                   </td>
                   <td class="actions-col">
-                    @if (g.receiptType === 'PAYMENT' || g.receiptType === 'REFUND') {
+                    @if (g.receiptType === 'PAYMENT' || g.receiptType === 'REFUND' || g.receiptType === 'CHEQUE_BOUNCE' || g.receiptType === 'LATE_FEE') {
                       <div class="receipt-actions">
-                        <cms-row-action-btn variant="info" [iconOnly]="true" tooltip="View / Print Receipt" ariaLabel="View receipt" (clicked)="viewReceipt(g)">
+                        <cms-row-action-btn variant="info" [iconOnly]="true"
+                          [tooltip]="g.receiptType === 'CHEQUE_BOUNCE' ? 'View / Print Dishonour Memo' : (g.instrumentStatus === 'BOUNCED' ? 'View / Print Bounced Receipt' : 'View / Print Receipt')"
+                          ariaLabel="View receipt" (clicked)="viewReceipt(g)">
                           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
                                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <polyline points="6 9 6 2 18 2 18 9"/>
@@ -474,7 +810,9 @@
                             <rect x="6" y="14" width="12" height="8"/>
                           </svg>
                         </cms-row-action-btn>
-                        <cms-row-action-btn variant="neutral" [iconOnly]="true" tooltip="Download PDF" ariaLabel="Download receipt PDF" (clicked)="downloadReceipt(g)">
+                        <cms-row-action-btn variant="neutral" [iconOnly]="true"
+                          [tooltip]="g.receiptType === 'CHEQUE_BOUNCE' ? 'Download Dishonour Memo PDF' : (g.instrumentStatus === 'BOUNCED' ? 'Download Bounced Receipt PDF' : 'Download PDF')"
+                          ariaLabel="Download receipt PDF" (clicked)="downloadReceipt(g)">
                           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
                                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -489,13 +827,13 @@
             </tbody>
             <tfoot>
               <tr class="ph-totals-row">
-                <td colspan="3"><strong>Total</strong></td>
+                <td colspan="3"><strong>Net Realized Total</strong></td>
                 <td class="amount-col">
                   <span class="ph-total-net"
                         [matTooltip]="totalsTooltip()"
-                        [matTooltipDisabled]="!refundGroups().length"
+                        [matTooltipDisabled]="!refundGroups().length && !bounceGroups().length && lateFeeTotal() <= 0"
                         matTooltipPosition="above">
-                    {{ (grossPaid() - refundTotal()) | inr:false:false }}
+                    {{ netRealizedTotal() | inr:false:false }}
                   </span>
                 </td>
                 <td colspan="3"></td>

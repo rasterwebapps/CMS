@@ -30,6 +30,13 @@ public interface StudentTermEnrollmentRepository extends JpaRepository<StudentTe
      *  "the current term" should pick the highest semesterNumber from this list, not assume
      *  a single result. */
     List<StudentTermEnrollment> findByStudentIdAndStatus(Long studentId, EnrollmentStatus status);
+
+    /** Batch counterpart of {@link #findByStudentIdAndStatus} for explorer pages so we resolve
+     *  every row's current term in one indexed IN-clause query instead of N+1. */
+    @Query("SELECT e FROM StudentTermEnrollment e WHERE e.student.id IN :studentIds AND e.status = :status")
+    List<StudentTermEnrollment> findByStudentIdInAndStatus(
+        @Param("studentIds") Collection<Long> studentIds,
+        @Param("status") EnrollmentStatus status);
     List<StudentTermEnrollment> findByTermInstanceIdAndCohortId(Long termInstanceId, Long cohortId);
     Optional<StudentTermEnrollment> findByStudentIdAndTermInstanceId(Long studentId, Long termInstanceId);
     List<StudentTermEnrollment> findByTermInstanceIdAndSemesterNumber(Long termInstanceId, Integer termNumber);

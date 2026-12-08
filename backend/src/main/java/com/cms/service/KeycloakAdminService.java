@@ -3,16 +3,20 @@ package com.cms.service;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * Thin wrapper around the Keycloak Admin REST API.
@@ -112,6 +116,25 @@ public class KeycloakAdminService {
     }
 
     /**
+     * Looks up a Keycloak user's UUID by exact username (case-insensitive).
+     * Used as a fallback whenever a stored {@code app_users.keycloak_user_id} is
+     * missing or returns 404 due to realm re-import / UUID drift.
+     */
+    @SuppressWarnings("unchecked")
+    public Optional<String> findUserIdByUsername(String username) {
+        if (username == null || username.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            String token = getAdminToken();
+            return findUserIdByUsername(username, token);
+        } catch (Exception ex) {
+            log.warn("Failed to look up Keycloak user by username '{}'", username, ex);
+            return Optional.empty();
+        }
+    }
+
+    /**
      * Updates the email address of an existing Keycloak user.
      * Called whenever a student or faculty email is changed in CMS so that
      * the login-email → CMS-record link stays intact.
@@ -119,39 +142,82 @@ public class KeycloakAdminService {
      * @param keycloakUserId the UUID stored in app_users.keycloak_user_id
      * @param newEmail       the new email address
      */
-    @SuppressWarnings("unchecked")
     public void updateUserEmail(String keycloakUserId, String newEmail) {
+        updateUserEmail(keycloakUserId, null, newEmail);
+    }
+
+    /**
+     * Updates the email address of an existing Keycloak user, falling back to a
+     * username lookup if {@code keycloakUserId} is blank or returns 404.
+     */
+    @SuppressWarnings("unchecked")
+    public void updateUserEmail(String keycloakUserId, String username, String newEmail) {
         try {
-            String token   = getAdminToken();
-            String userUri = adminUsersUri() + "/" + keycloakUserId;
-
-            // Fetch full representation first — Keycloak PUT replaces the entire user,
-            // so sending only the email field would wipe username, firstName, lastName, etc.
-            Map<String, Object> current = restClient.get()
-                .uri(userUri)
-                .header("Authorization", "Bearer " + token)
-                .retrieve()
-                .body(Map.class);
-
-            if (current == null) {
-                log.warn("Keycloak user {} not found — email not synced", keycloakUserId);
+            String token = getAdminToken();
+            ResolvedUser resolved = fetchUserWithFallback(keycloakUserId, username, token);
+            if (resolved == null) {
+                log.warn("Keycloak user {} (username={}) not found — email not synced", keycloakUserId, username);
                 return;
             }
 
+            Map<String, Object> current = resolved.representation();
             current.put("email", newEmail);
             current.put("emailVerified", true);
 
             restClient.put()
-                .uri(userUri)
+                .uri(adminUsersUri() + "/" + resolved.userId())
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Authorization", "Bearer " + token)
                 .body(current)
                 .retrieve()
                 .onStatus(HttpStatusCode::isError, (req, res) ->
-                    log.error("Keycloak email update failed for user {}: HTTP {}", keycloakUserId, res.getStatusCode()))
+                    log.error("Keycloak email update failed for user {}: HTTP {}", resolved.userId(), res.getStatusCode()))
                 .toBodilessEntity();
         } catch (Exception ex) {
-            log.warn("Failed to sync email to Keycloak for user {} — manual update may be needed", keycloakUserId, ex);
+            log.warn("Failed to sync email to Keycloak for user {} (username={}) — manual update may be needed", keycloakUserId, username, ex);
+        }
+    }
+
+    /**
+     * Enables or disables an existing Keycloak user so account deactivation in CMS
+     * also blocks new logins in Keycloak. Best-effort: failures are logged rather than
+     * thrown so CMS deactivation still takes effect even if Keycloak is out of sync.
+     *
+     * @param keycloakUserId the UUID stored in app_users.keycloak_user_id
+     * @param enabled        {@code true} to enable login, {@code false} to disable login
+     */
+    public void setUserEnabled(String keycloakUserId, boolean enabled) {
+        setUserEnabled(keycloakUserId, null, enabled);
+    }
+
+    /**
+     * Enables or disables an existing Keycloak user, falling back to a username
+     * lookup if {@code keycloakUserId} is blank or returns 404.
+     */
+    @SuppressWarnings("unchecked")
+    public void setUserEnabled(String keycloakUserId, String username, boolean enabled) {
+        try {
+            String token = getAdminToken();
+            ResolvedUser resolved = fetchUserWithFallback(keycloakUserId, username, token);
+            if (resolved == null) {
+                log.warn("Keycloak user {} (username={}) not found — enabled={} not synced", keycloakUserId, username, enabled);
+                return;
+            }
+
+            Map<String, Object> current = resolved.representation();
+            current.put("enabled", enabled);
+
+            restClient.put()
+                .uri(adminUsersUri() + "/" + resolved.userId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("Authorization", "Bearer " + token)
+                .body(current)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (req, res) ->
+                    log.error("Keycloak enabled={} update failed for user {}: HTTP {}", enabled, resolved.userId(), res.getStatusCode()))
+                .toBodilessEntity();
+        } catch (Exception ex) {
+            log.warn("Failed to sync enabled={} to Keycloak for user {} (username={}) — manual update may be needed", enabled, keycloakUserId, username, ex);
         }
     }
 
@@ -215,7 +281,42 @@ public class KeycloakAdminService {
      * @throws IllegalStateException with a user-friendly message if Keycloak rejects it
      */
     public void resetPassword(String keycloakUserId, String newPassword) {
+        resetPassword(keycloakUserId, null, newPassword);
+    }
+
+    /**
+     * Sets a new permanent (non-temporary) password for an existing user, falling back
+     * to a username lookup if {@code keycloakUserId} returns 404.
+     */
+    public void resetPassword(String keycloakUserId, String username, String newPassword) {
         String token = getAdminToken();
+        String targetUserId = (keycloakUserId != null && !keycloakUserId.isBlank())
+            ? keycloakUserId
+            : findUserIdByUsername(username, token).orElse(null);
+
+        if (targetUserId == null) {
+            throw new IllegalStateException(
+                "Your account could not be found in the identity system. Please contact an administrator.");
+        }
+
+        try {
+            executeResetPassword(targetUserId, newPassword, token);
+        } catch (HttpClientErrorException.NotFound ex) {
+            Optional<String> fallbackId = findUserIdByUsername(username, token)
+                .filter(id -> !id.equals(targetUserId));
+            if (fallbackId.isPresent()) {
+                log.warn("Keycloak user {} returned 404 on resetPassword — retrying with username '{}' -> {}",
+                    targetUserId, username, fallbackId.get());
+                executeResetPassword(fallbackId.get(), newPassword, token);
+                return;
+            }
+            log.error("Keycloak password reset failed: HTTP 404 for user {}", targetUserId);
+            throw new IllegalStateException(
+                "Your account could not be found in the identity system. Please contact an administrator.");
+        }
+    }
+
+    private void executeResetPassword(String userId, String newPassword, String token) {
         Map<String, Object> body = Map.of(
             "type",      "password",
             "value",     newPassword,
@@ -223,12 +324,12 @@ public class KeycloakAdminService {
         );
 
         restClient.put()
-            .uri(adminUsersUri() + "/" + keycloakUserId + "/reset-password")
+            .uri(adminUsersUri() + "/" + userId + "/reset-password")
             .contentType(MediaType.APPLICATION_JSON)
             .header("Authorization", "Bearer " + token)
             .body(body)
             .retrieve()
-            .onStatus(HttpStatusCode::isError, (req, res) -> {
+            .onStatus(status -> status.isError() && status.value() != HttpStatus.NOT_FOUND.value(), (req, res) -> {
                 String rawBody = "(no body)";
                 try { rawBody = new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8); } catch (Exception ignored) {}
                 log.error("Keycloak password reset failed: HTTP {} — {}", res.getStatusCode(), rawBody);
@@ -245,21 +346,113 @@ public class KeycloakAdminService {
      * successfully by the time this runs.
      */
     public void logoutUserSessions(String keycloakUserId) {
+        logoutUserSessions(keycloakUserId, null);
+    }
+
+    /**
+     * Invalidates all active Keycloak sessions for the user, falling back to a
+     * username lookup if {@code keycloakUserId} is blank or returns 404.
+     */
+    public void logoutUserSessions(String keycloakUserId, String username) {
         try {
             String token = getAdminToken();
-            restClient.post()
-                .uri(adminUsersUri() + "/" + keycloakUserId + "/logout")
-                .header("Authorization", "Bearer " + token)
-                .retrieve()
-                .onStatus(HttpStatusCode::isError, (req, res) ->
-                    log.error("Keycloak session logout failed for user {}: HTTP {}", keycloakUserId, res.getStatusCode()))
-                .toBodilessEntity();
+            String targetUserId = (keycloakUserId != null && !keycloakUserId.isBlank())
+                ? keycloakUserId
+                : findUserIdByUsername(username, token).orElse(null);
+
+            if (targetUserId == null) {
+                log.warn("Keycloak user {} (username={}) not found — session logout skipped", keycloakUserId, username);
+                return;
+            }
+
+            try {
+                executeLogoutSessions(targetUserId, token);
+            } catch (HttpClientErrorException.NotFound ex) {
+                Optional<String> fallbackId = findUserIdByUsername(username, token)
+                    .filter(id -> !id.equals(targetUserId));
+                if (fallbackId.isPresent()) {
+                    log.warn("Keycloak user {} returned 404 on logout — retrying with username '{}' -> {}",
+                        targetUserId, username, fallbackId.get());
+                    executeLogoutSessions(fallbackId.get(), token);
+                } else {
+                    log.warn("Keycloak user {} (username={}) returned 404 on session logout", targetUserId, username);
+                }
+            }
         } catch (Exception ex) {
-            log.warn("Failed to revoke other sessions for user {} after password change", keycloakUserId, ex);
+            log.warn("Failed to revoke other sessions for user {} (username={})", keycloakUserId, username, ex);
         }
     }
 
+    private void executeLogoutSessions(String userId, String token) {
+        restClient.post()
+            .uri(adminUsersUri() + "/" + userId + "/logout")
+            .header("Authorization", "Bearer " + token)
+            .retrieve()
+            .onStatus(status -> status.isError() && status.value() != HttpStatus.NOT_FOUND.value(), (req, res) ->
+                log.error("Keycloak session logout failed for user {}: HTTP {}", userId, res.getStatusCode()))
+            .toBodilessEntity();
+    }
+
     // ── Private helpers ────────────────────────────────────────────────────────
+
+    private record ResolvedUser(String userId, Map<String, Object> representation) {}
+
+    @SuppressWarnings("unchecked")
+    private ResolvedUser fetchUserWithFallback(String keycloakUserId, String username, String token) {
+        if (keycloakUserId != null && !keycloakUserId.isBlank()) {
+            try {
+                Map<String, Object> rep = restClient.get()
+                    .uri(adminUsersUri() + "/" + keycloakUserId)
+                    .header("Authorization", "Bearer " + token)
+                    .retrieve()
+                    .body(Map.class);
+                if (rep != null) {
+                    return new ResolvedUser(keycloakUserId, rep);
+                }
+            } catch (HttpClientErrorException.NotFound ex) {
+                log.warn("Keycloak user {} returned 404 — attempting fallback lookup by username '{}'", keycloakUserId, username);
+            }
+        }
+
+        Optional<String> fallbackId = findUserIdByUsername(username, token)
+            .filter(id -> !id.equals(keycloakUserId));
+        if (fallbackId.isEmpty()) {
+            return null;
+        }
+
+        Map<String, Object> rep = restClient.get()
+            .uri(adminUsersUri() + "/" + fallbackId.get())
+            .header("Authorization", "Bearer " + token)
+            .retrieve()
+            .body(Map.class);
+        return rep != null ? new ResolvedUser(fallbackId.get(), rep) : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Optional<String> findUserIdByUsername(String username, String token) {
+        if (username == null || username.isBlank()) {
+            return Optional.empty();
+        }
+        String uri = UriComponentsBuilder.fromUriString(adminUsersUri())
+            .queryParam("username", username)
+            .queryParam("exact", "true")
+            .toUriString();
+
+        List<Map<String, Object>> matches = restClient.get()
+            .uri(uri)
+            .header("Authorization", "Bearer " + token)
+            .retrieve()
+            .body(List.class);
+
+        if (matches == null || matches.isEmpty()) {
+            return Optional.empty();
+        }
+        return matches.stream()
+            .filter(u -> username.equalsIgnoreCase(String.valueOf(u.get("username"))))
+            .map(u -> (String) u.get("id"))
+            .filter(id -> id != null && !id.isBlank())
+            .findFirst();
+    }
 
     @SuppressWarnings("unchecked")
     private String getAdminToken() {

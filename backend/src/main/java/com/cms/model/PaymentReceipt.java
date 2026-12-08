@@ -70,6 +70,57 @@ public class PaymentReceipt {
     @Column(name = "fee_category", length = 30)
     private String feeCategory;
 
+    @Column(name = "collected_by_user_id")
+    private Long collectedByUserId;
+
+    @Column(name = "current_custodian_user_id")
+    private Long currentCustodianUserId;
+
+    @Column(name = "current_custodian_name", length = 100)
+    private String currentCustodianName;
+
+    @Column(name = "last_handover_id")
+    private Long lastHandoverId;
+
+    @Column(name = "settlement_status", nullable = false, length = 30)
+    private String settlementStatus = "NOT_APPLICABLE";
+
+    @Column(name = "settlement_batch_id")
+    private Long settlementBatchId;
+
+    @Column(name = "issued_under_override_id")
+    private Long issuedUnderOverrideId;
+
+    @Column(name = "instrument_bank_name", length = 120)
+    private String instrumentBankName;
+
+    @Column(name = "instrument_branch", length = 120)
+    private String instrumentBranch;
+
+    @Column(name = "instrument_date")
+    private LocalDate instrumentDate;
+
+    @Column(name = "drawer_name", length = 255)
+    private String drawerName;
+
+    @Column(name = "instrument_status", nullable = false, length = 30)
+    private String instrumentStatus = "NOT_APPLICABLE";
+
+    @Column(name = "cleared_at")
+    private Instant clearedAt;
+
+    @Column(name = "bounced_at")
+    private Instant bouncedAt;
+
+    @Column(name = "bounce_reason", length = 500)
+    private String bounceReason;
+
+    @Column(name = "bank_return_memo_ref", length = 100)
+    private String bankReturnMemoRef;
+
+    @Column(name = "payment_instrument_id")
+    private Long paymentInstrumentId;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -154,6 +205,57 @@ public class PaymentReceipt {
 
     public String getFeeCategory() { return feeCategory; }
     public void setFeeCategory(String feeCategory) { this.feeCategory = feeCategory; }
+
+    public Long getCollectedByUserId() { return collectedByUserId; }
+    public void setCollectedByUserId(Long collectedByUserId) { this.collectedByUserId = collectedByUserId; }
+
+    public Long getCurrentCustodianUserId() { return currentCustodianUserId; }
+    public void setCurrentCustodianUserId(Long currentCustodianUserId) { this.currentCustodianUserId = currentCustodianUserId; }
+
+    public String getCurrentCustodianName() { return currentCustodianName; }
+    public void setCurrentCustodianName(String currentCustodianName) { this.currentCustodianName = currentCustodianName; }
+
+    public Long getLastHandoverId() { return lastHandoverId; }
+    public void setLastHandoverId(Long lastHandoverId) { this.lastHandoverId = lastHandoverId; }
+
+    public String getSettlementStatus() { return settlementStatus; }
+    public void setSettlementStatus(String settlementStatus) { this.settlementStatus = settlementStatus; }
+
+    public Long getSettlementBatchId() { return settlementBatchId; }
+    public void setSettlementBatchId(Long settlementBatchId) { this.settlementBatchId = settlementBatchId; }
+
+    public Long getIssuedUnderOverrideId() { return issuedUnderOverrideId; }
+    public void setIssuedUnderOverrideId(Long issuedUnderOverrideId) { this.issuedUnderOverrideId = issuedUnderOverrideId; }
+
+    public String getInstrumentBankName() { return instrumentBankName; }
+    public void setInstrumentBankName(String instrumentBankName) { this.instrumentBankName = instrumentBankName; }
+
+    public String getInstrumentBranch() { return instrumentBranch; }
+    public void setInstrumentBranch(String instrumentBranch) { this.instrumentBranch = instrumentBranch; }
+
+    public LocalDate getInstrumentDate() { return instrumentDate; }
+    public void setInstrumentDate(LocalDate instrumentDate) { this.instrumentDate = instrumentDate; }
+
+    public String getDrawerName() { return drawerName; }
+    public void setDrawerName(String drawerName) { this.drawerName = drawerName; }
+
+    public String getInstrumentStatus() { return instrumentStatus; }
+    public void setInstrumentStatus(String instrumentStatus) { this.instrumentStatus = instrumentStatus; }
+
+    public Instant getClearedAt() { return clearedAt; }
+    public void setClearedAt(Instant clearedAt) { this.clearedAt = clearedAt; }
+
+    public Instant getBouncedAt() { return bouncedAt; }
+    public void setBouncedAt(Instant bouncedAt) { this.bouncedAt = bouncedAt; }
+
+    public String getBounceReason() { return bounceReason; }
+    public void setBounceReason(String bounceReason) { this.bounceReason = bounceReason; }
+
+    public String getBankReturnMemoRef() { return bankReturnMemoRef; }
+    public void setBankReturnMemoRef(String bankReturnMemoRef) { this.bankReturnMemoRef = bankReturnMemoRef; }
+
+    public Long getPaymentInstrumentId() { return paymentInstrumentId; }
+    public void setPaymentInstrumentId(Long paymentInstrumentId) { this.paymentInstrumentId = paymentInstrumentId; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

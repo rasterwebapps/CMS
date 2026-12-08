@@ -1,17 +1,26 @@
 package com.cms.repository;
 
 import com.cms.model.AcademicQualification;
+import com.cms.model.Admission;
 import com.cms.model.Enquiry;
 import com.cms.model.Student;
+import com.cms.model.StudentFeeAllocation;
+import com.cms.model.enums.FeeAllocationStatus;
 import com.cms.model.enums.QualificationType;
 import com.cms.model.enums.StudentStatus;
 import com.cms.model.enums.StudentType;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
 public final class StudentSpecification {
@@ -41,6 +50,102 @@ public final class StudentSpecification {
             } catch (IllegalArgumentException e) {
                 return cb.disjunction();
             }
+        };
+    }
+
+    public static Specification<Student> byStatuses(Collection<StudentStatus> statuses) {
+        return (root, query, cb) -> {
+            if (statuses == null || statuses.isEmpty()) {
+                return cb.disjunction();
+            }
+            return root.get("status").in(statuses);
+        };
+    }
+
+    public static Specification<Student> byYearOfStudy(Integer yearOfStudy) {
+        return (root, query, cb) -> cb.equal(root.get("semester"), yearOfStudy);
+    }
+
+    /** Matches effective program display name: {@code COALESCE(course.name, program.name)}. */
+    public static Specification<Student> byEffectiveProgramName(String programName) {
+        return (root, query, cb) -> {
+            Join<?, ?> courseJoin = root.join("course", JoinType.LEFT);
+            Join<?, ?> programJoin = root.join("program", JoinType.LEFT);
+            Expression<String> effectiveName = cb.coalesce(courseJoin.get("name"), programJoin.get("name"));
+            return cb.equal(cb.lower(effectiveName), programName.toLowerCase());
+        };
+    }
+
+    /**
+     * Matches effective academic year display name: {@code admission.joiningAcademicYear.name}
+     * if present, otherwise falls back to {@code student.cohort.admissionAcademicYear.name}.
+     */
+    public static Specification<Student> byEffectiveAcademicYearName(String academicYearName) {
+        return (root, query, cb) -> {
+            String lower = academicYearName.toLowerCase();
+
+            Subquery<Long> matchingAdm = query.subquery(Long.class);
+            Root<Admission> admMatchRoot = matchingAdm.from(Admission.class);
+            matchingAdm.select(cb.literal(1L))
+                .where(
+                    cb.equal(admMatchRoot.get("student"), root),
+                    cb.isNotNull(admMatchRoot.get("joiningAcademicYear")),
+                    cb.equal(cb.lower(admMatchRoot.get("joiningAcademicYear").get("name")), lower)
+                );
+
+            Subquery<Long> anyAdmWithYear = query.subquery(Long.class);
+            Root<Admission> admAnyRoot = anyAdmWithYear.from(Admission.class);
+            anyAdmWithYear.select(cb.literal(1L))
+                .where(
+                    cb.equal(admAnyRoot.get("student"), root),
+                    cb.isNotNull(admAnyRoot.get("joiningAcademicYear"))
+                );
+
+            Join<?, ?> cohortJoin = root.join("cohort", JoinType.LEFT);
+            Join<?, ?> cohortAyJoin = cohortJoin.join("admissionAcademicYear", JoinType.LEFT);
+            Predicate cohortMatches = cb.and(
+                cb.not(cb.exists(anyAdmWithYear)),
+                cb.equal(cb.lower(cohortAyJoin.get("name")), lower)
+            );
+
+            return cb.or(cb.exists(matchingAdm), cohortMatches);
+        };
+    }
+
+    /** Matches Fee Explorer allocation status: {@code NOT_ALLOCATED}, {@code DRAFT}, or {@code FINALIZED}. */
+    public static Specification<Student> byAllocationStatus(String allocationStatus) {
+        return (root, query, cb) -> {
+            if ("NOT_ALLOCATED".equalsIgnoreCase(allocationStatus)) {
+                Subquery<Long> sub = query.subquery(Long.class);
+                Root<StudentFeeAllocation> alloc = sub.from(StudentFeeAllocation.class);
+                sub.select(cb.literal(1L)).where(cb.equal(alloc.get("student"), root));
+                return cb.not(cb.exists(sub));
+            }
+            FeeAllocationStatus status;
+            try {
+                status = FeeAllocationStatus.valueOf(allocationStatus.toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return cb.disjunction();
+            }
+            Subquery<Long> sub = query.subquery(Long.class);
+            Root<StudentFeeAllocation> alloc = sub.from(StudentFeeAllocation.class);
+            sub.select(cb.literal(1L))
+                .where(cb.equal(alloc.get("student"), root), cb.equal(alloc.get("status"), status));
+            return cb.exists(sub);
+        };
+    }
+
+    /** Sorts by effective program display name ({@code COALESCE(course.name, program.name)}) on non-count queries. */
+    public static Specification<Student> orderByEffectiveProgramName(Sort.Direction direction) {
+        return (root, query, cb) -> {
+            Class<?> resultType = query.getResultType();
+            if (resultType != Long.class && resultType != long.class) {
+                Join<?, ?> courseJoin = root.join("course", JoinType.LEFT);
+                Join<?, ?> programJoin = root.join("program", JoinType.LEFT);
+                Expression<String> effectiveName = cb.coalesce(courseJoin.get("name"), programJoin.get("name"));
+                query.orderBy(direction.isDescending() ? cb.desc(effectiveName) : cb.asc(effectiveName));
+            }
+            return cb.conjunction();
         };
     }
 

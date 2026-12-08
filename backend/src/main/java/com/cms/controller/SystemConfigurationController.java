@@ -1,6 +1,7 @@
 package com.cms.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -44,7 +45,14 @@ public class SystemConfigurationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @GetMapping("/flags")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Map<String, String>> getPublicFlags() {
+        return ResponseEntity.ok(systemConfigurationService.getPublicFlags());
+    }
+
     @GetMapping
+    @PreAuthorize("@perm.hasAny('SETTINGS_VIEW', 'SETTINGS_MANAGE')")
     public ResponseEntity<List<SystemConfigurationResponse>> findAll(
             @RequestParam(required = false) String category) {
         List<SystemConfigurationResponse> configurations;
@@ -57,6 +65,7 @@ public class SystemConfigurationController {
     }
 
     @GetMapping("/page")
+    @PreAuthorize("@perm.hasAny('SETTINGS_VIEW', 'SETTINGS_MANAGE')")
     public ResponseEntity<Page<SystemConfigurationResponse>> findPage(
             @RequestParam(required = false) String search,
             @PageableDefault(size = 25, sort = "configKey", direction = Sort.Direction.ASC) Pageable pageable) {
@@ -64,12 +73,14 @@ public class SystemConfigurationController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@perm.hasAny('SETTINGS_VIEW', 'SETTINGS_MANAGE')")
     public ResponseEntity<SystemConfigurationResponse> findById(@PathVariable Long id) {
         SystemConfigurationResponse response = systemConfigurationService.findById(id);
         return ResponseEntity.ok(response);
     }
 
     @GetMapping("/key/{key}")
+    @PreAuthorize("@perm.hasAny('SETTINGS_VIEW', 'SETTINGS_MANAGE')")
     public ResponseEntity<SystemConfigurationResponse> findByKey(@PathVariable String key) {
         SystemConfigurationResponse response = systemConfigurationService.findByKey(key)
             .orElseThrow(() -> new ResourceNotFoundException(

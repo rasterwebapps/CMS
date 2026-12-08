@@ -27,6 +27,7 @@ import com.cms.dto.FeeRefundSummaryResponse;
 import com.cms.exception.ResourceNotFoundException;
 import com.cms.model.FeeInstallment;
 import com.cms.model.FeeRefund;
+import com.cms.model.PaymentReceipt;
 import com.cms.model.Program;
 import com.cms.model.SemesterFee;
 import com.cms.model.Student;
@@ -202,13 +203,52 @@ class FeeRefundServiceTest {
         when(installmentRepository.findByReceiptNumber("RCP-2026-00004")).thenReturn(List.of(installment));
 
         FeeRefundApprovalRequest request = new FeeRefundApprovalRequest(
-            "CASH", LocalDate.of(2026, 7, 20), null);
+            "BANK_TRANSFER", LocalDate.of(2026, 7, 20), "UTR-2026-0002");
 
         service.approveRefund(21L, request, "finance-head");
 
         assertThat(installment.getRefundedAt()).isNotNull();
         assertThat(installment.getRefundNumber()).isEqualTo("RFND-2026-0002");
         verify(installmentRepository).saveAll(List.of(installment));
+    }
+
+    @Test
+    void shouldRejectRefundApprovalInCashMode() {
+        FeeRefund refund = new FeeRefund();
+        refund.setId(23L);
+        refund.setSource("MANUAL");
+        refund.setStatus("PENDING");
+        refund.setOriginalReceiptNumber("RCP-2026-00004");
+        when(refundRepository.findById(23L)).thenReturn(Optional.of(refund));
+
+        FeeRefundApprovalRequest request = new FeeRefundApprovalRequest(
+            "CASH", LocalDate.of(2026, 7, 20), null);
+
+        assertThatThrownBy(() -> service.approveRefund(23L, request, "finance-head"))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("CASH mode is not permitted");
+    }
+
+    @Test
+    void shouldBlockRefundPayoutWhenCashUnsettledOrChequeUnclear() {
+        PaymentReceipt unsettledCash = new PaymentReceipt();
+        unsettledCash.setReceiptNumber("RCP-2026-00900");
+        unsettledCash.setPaymentMode("CASH");
+        unsettledCash.setSettlementStatus("UNSETTLED");
+
+        assertThatThrownBy(() -> FeeRefundService.assertReceiptEligibleForRefundPayout(unsettledCash))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("must be acknowledged as SETTLED");
+
+        PaymentReceipt unclearedCheque = new PaymentReceipt();
+        unclearedCheque.setReceiptNumber("RCP-2026-00901");
+        unclearedCheque.setPaymentMode("CHEQUE");
+        unclearedCheque.setSettlementStatus("BANK_DEPOSITED");
+        unclearedCheque.setInstrumentStatus("PENDING_CLEARANCE");
+
+        assertThatThrownBy(() -> FeeRefundService.assertReceiptEligibleForRefundPayout(unclearedCheque))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("must be deposited in the bank and marked CLEARED");
     }
 
     @Test
@@ -236,5 +276,23 @@ class FeeRefundServiceTest {
 
         assertThatThrownBy(() -> service.approveRefund(999L, request, "finance-head"))
             .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void shouldRejectRefundForLateFeePenaltyReceipt() {
+        PaymentReceipt lateFeeReceipt = new PaymentReceipt();
+        lateFeeReceipt.setReceiptNumber("RCP-2026-00555");
+        lateFeeReceipt.setPayerType("STUDENT");
+        lateFeeReceipt.setPayerId(10L);
+        lateFeeReceipt.setFeeCategory("LATE_FEE");
+        lateFeeReceipt.setInstrumentStatus("NOT_APPLICABLE");
+
+        when(receiptRepository.findByReceiptNumber("RCP-2026-00555")).thenReturn(Optional.of(lateFeeReceipt));
+        when(refundRepository.existsByOriginalReceiptNumberAndStatusNot("RCP-2026-00555", "REJECTED")).thenReturn(false);
+
+        com.cms.dto.FeeRefundRequest req = new com.cms.dto.FeeRefundRequest("RCP-2026-00555", "Requesting late fee refund");
+        assertThatThrownBy(() -> service.initiateRefund(req, "admin"))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("Late-fee penalty receipts are non-refundable");
     }
 }

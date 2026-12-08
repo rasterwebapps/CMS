@@ -19,6 +19,7 @@ import com.cms.dto.StudentFeeAllocationResponse;
 import com.cms.dto.YearFeeFromEnquiry;
 import com.cms.exception.ResourceNotFoundException;
 import com.cms.model.AcademicYear;
+import com.cms.model.Admission;
 import com.cms.model.Cohort;
 import com.cms.model.Enquiry;
 import com.cms.model.FeeDemand;
@@ -40,6 +41,7 @@ import com.cms.model.enums.StudentType;
 import com.cms.model.enums.TermInstanceStatus;
 import com.cms.model.enums.TermType;
 import com.cms.repository.AcademicYearRepository;
+import com.cms.repository.AdmissionRepository;
 import com.cms.repository.EnquiryPaymentRepository;
 import com.cms.repository.EnquiryRepository;
 import com.cms.repository.FeeDemandRepository;
@@ -82,6 +84,9 @@ public class FeeFinalizationService {
     private StudentTermEnrollmentRepository enrollmentRepository;
 
     @Autowired(required = false)
+    private com.cms.repository.PaymentInstrumentRepository paymentInstrumentRepository;
+
+    @Autowired(required = false)
     private StudentTermFeeOverrideRepository termFeeOverrideRepository;
 
     @Autowired(required = false)
@@ -89,6 +94,9 @@ public class FeeFinalizationService {
 
     @Autowired(required = false)
     private StudentTermEnrollmentService enrollmentService;
+
+    @Autowired(required = false)
+    private AdmissionRepository admissionRepository;
 
     public FeeFinalizationService(StudentFeeAllocationRepository allocationRepository,
                                    SemesterFeeRepository semesterFeeRepository,
@@ -604,7 +612,7 @@ public class FeeFinalizationService {
             BigDecimal pending = sf.getAmount().subtract(totalPaid).max(BigDecimal.ZERO);
 
             BigDecimal penaltyAmount = penaltyRepository.findBySemesterFeeId(sf.getId()).stream()
-                .filter(p -> !p.getIsPaid())
+                .filter(p -> !Boolean.TRUE.equals(p.getIsPaid()) && !Boolean.TRUE.equals(p.getIsWaived()))
                 .map(Penalty::getTotalPenalty)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
@@ -627,11 +635,22 @@ public class FeeFinalizationService {
             ));
         }
 
+        Student student = allocation.getStudent();
+        String admissionCategory = student.getAdmissionCategory() != null
+            ? student.getAdmissionCategory().name() : null;
+        String admissionNumber = student.getAdmissionNumber();
+        String academicYearName = resolveAcademicYearName(student);
+
+        BigDecimal pendingClearanceAmount = paymentInstrumentRepository != null
+            ? paymentInstrumentRepository.sumAmountByStudentIdAndStatusIn(
+                student.getId(), com.cms.model.enums.PaymentInstrumentStatus.ACTIVE_IN_CLEARANCE)
+            : BigDecimal.ZERO;
+
         return new StudentFeeAllocationResponse(
             allocation.getId(),
-            allocation.getStudent().getId(),
-            allocation.getStudent().getFullName(),
-            allocation.getStudent().getRollNumber(),
+            student.getId(),
+            student.getFullName(),
+            student.getRollNumber(),
             allocation.getProgram().getId(),
             allocation.getProgram().getName(),
             allocation.getTotalFee(),
@@ -647,8 +666,28 @@ public class FeeFinalizationService {
             allocation.getFinalizedBy(),
             details,
             allocation.getCreatedAt(),
-            allocation.getUpdatedAt()
+            allocation.getUpdatedAt(),
+            admissionCategory,
+            admissionNumber,
+            academicYearName,
+            pendingClearanceAmount != null ? pendingClearanceAmount : BigDecimal.ZERO
         );
+    }
+
+    private String resolveAcademicYearName(Student student) {
+        if (admissionRepository != null && student.getId() != null) {
+            String fromAdmission = admissionRepository.findByStudentId(student.getId())
+                .map(Admission::getJoiningAcademicYear)
+                .map(AcademicYear::getName)
+                .orElse(null);
+            if (fromAdmission != null) {
+                return fromAdmission;
+            }
+        }
+        if (student.getCohort() != null && student.getCohort().getAdmissionAcademicYear() != null) {
+            return student.getCohort().getAdmissionAcademicYear().getName();
+        }
+        return null;
     }
 
     /**

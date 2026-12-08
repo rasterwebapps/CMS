@@ -56,7 +56,7 @@ public final class ModuleRegistry {
         new ModuleDefinition(
             FINANCE,
             "Finance",
-            List.of("STUDENT_FEE_", "RECEIPT_", "FEE_REFUND_", "COMMISSION_", "FEE_STRUCTURE_"),
+            List.of("STUDENT_FEE_", "RECEIPT_", "FEE_REFUND", "COMMISSION_", "FEE_STRUCTURE_", "CASH_SETTLEMENT_", "FINANCE_"),
             List.of(ACADEMICS)
         ),
         new ModuleDefinition(

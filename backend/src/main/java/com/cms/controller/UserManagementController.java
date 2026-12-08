@@ -74,6 +74,7 @@ public class UserManagementController {
 
     /** Creates a new user. The assigned role must be below the requester's level. */
     @PostMapping
+    @PreAuthorize("@perm.has('USER_CREATE')")
     public ResponseEntity<AppUserResponse> createUser(
             @Valid @RequestBody CreateUserRequest request,
             @AuthenticationPrincipal Jwt jwt) {
@@ -85,6 +86,7 @@ public class UserManagementController {
 
     /** Updates user details. Only works on users below the requester's level. */
     @PutMapping("/{id}")
+    @PreAuthorize("@perm.has('USER_EDIT')")
     public ResponseEntity<AppUserResponse> updateUser(
             @PathVariable Long id,
             @Valid @RequestBody UpdateUserRequest request,
@@ -97,6 +99,7 @@ public class UserManagementController {
 
     /** Deactivates a user. Only works on users below the requester's level. */
     @PutMapping("/{id}/deactivate")
+    @PreAuthorize("@perm.has('USER_DEACTIVATE')")
     public ResponseEntity<Void> deactivateUser(
             @PathVariable Long id,
             @AuthenticationPrincipal Jwt jwt) {
@@ -108,6 +111,7 @@ public class UserManagementController {
 
     /** Reactivates a previously deactivated user. */
     @PutMapping("/{id}/reactivate")
+    @PreAuthorize("@perm.has('USER_DEACTIVATE')")
     public ResponseEntity<Void> reactivateUser(
             @PathVariable Long id,
             @AuthenticationPrincipal Jwt jwt) {

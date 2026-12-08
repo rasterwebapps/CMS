@@ -1,0 +1,248 @@
+<div class="cs-page">
+  <div class="cs-header">
+    <div>
+      <h1 class="cs-title">Settlement <em>Overrides</em></h1>
+      <p class="cs-sub">Monitor collectors with overdue unsettled cash/cheques and grant strictly audited 24-hour emergency collection overrides.</p>
+    </div>
+    <button type="button" class="cs-btn cs-btn--secondary cs-btn--sm" (click)="loadOverrides()">
+      <mat-icon>refresh</mat-icon> Refresh
+    </button>
+  </div>
+
+  <div class="cs-banner cs-banner--info">
+    <mat-icon>tune</mat-icon>
+    <div>
+      <strong>Active Emergency Override Exposure Cap: {{ (overrideMaxCap() ?? 50000) | inr }}</strong>
+      <p>Read-only here. Authorized administrators can adjust <code>finance.settlement_override_max_amount</code> in <strong>Settings &rarr; System Configurations</strong> (all changes are audit-logged). Back-to-back overrides are strictly prohibited until the pending batch is settled.</p>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="cs-loading"><mat-spinner diameter="34"></mat-spinner></div>
+  } @else {
+    <!-- KPI Summary Strip -->
+    <div class="cs-kpi-grid">
+      <div class="cs-kpi">
+        <span class="cs-kpi__label">Unsettled Collectors</span>
+        <strong class="cs-kpi__val">{{ unsettledCollectors().length }}</strong>
+      </div>
+      <div class="cs-kpi" [class.cs-kpi--danger]="blockedCount() > 0" [class.cs-kpi--success]="blockedCount() === 0">
+        <span class="cs-kpi__label">Blocked Collectors</span>
+        <strong class="cs-kpi__val">{{ blockedCount() }}</strong>
+      </div>
+      <div class="cs-kpi cs-kpi--accent">
+        <span class="cs-kpi__label">Total Unsettled Exposure</span>
+        <strong class="cs-kpi__val">{{ totalUnsettledExposure() | inr }}</strong>
+      </div>
+      <div class="cs-kpi cs-kpi--warn">
+        <span class="cs-kpi__label">Active 24h Overrides</span>
+        <strong class="cs-kpi__val">{{ activeOverridesCount() }}</strong>
+      </div>
+    </div>
+
+    <!-- Unsettled Collectors Table -->
+    <div class="cs-card">
+      <div class="cs-card-hdr">
+        <h3>Unsettled Collectors Status ({{ unsettledCollectors().length }})</h3>
+        @if (blockedCount() > 0) {
+          <span class="cs-badge cs-badge--rejected">{{ blockedCount() }} Collector(s) Blocked</span>
+        }
+      </div>
+
+      @if (unsettledCollectors().length === 0) {
+        <div class="cs-empty">
+          <mat-icon>check_circle_outline</mat-icon>
+          <p>All collectors have settled their drawers.</p>
+        </div>
+      } @else {
+        <div class="cs-table-wrap">
+          <table class="cs-table">
+            <thead>
+              <tr>
+                <th>Collector</th>
+                <th>Unsettled Receipts</th>
+                <th>Prior-Day Overdue</th>
+                <th class="right">Total Unsettled</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of unsettledCollectors(); track c.userId) {
+                <tr>
+                  <td>
+                    <strong>{{ c.fullName }}</strong>
+                    @if (c.oldestUnsettledDate) { <div class="cs-muted">Oldest: {{ c.oldestUnsettledDate | appDate }}</div> }
+                  </td>
+                  <td>{{ c.unsettledCount }}</td>
+                  <td>{{ c.priorDayCount }}</td>
+                  <td class="right"><strong>{{ c.totalUnsettledAmount | inr }}</strong></td>
+                  <td>
+                    <span
+                      class="cs-badge"
+                      [class.cs-badge--rejected]="c.blocked"
+                      [class.cs-badge--in_transit]="!c.blocked && !!c.activeOverride"
+                      [class.cs-badge--settled]="!c.blocked && !c.activeOverride">
+                      {{ c.blocked ? 'BLOCKED' : (c.activeOverride ? 'OVERRIDE ACTIVE' : 'OK') }}
+                    </span>
+                  </td>
+                  <td>
+                    @if (canOverride() && c.blocked) {
+                      <button type="button" class="cs-btn cs-btn--primary cs-btn--sm" (click)="openGrantModal(c)">
+                        Grant 24h Override
+                      </button>
+                    } @else {
+                      <span class="cs-muted">—</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+
+    <!-- Override Audit History Table -->
+    <div class="cs-card">
+      <h3>Emergency Override Audit History ({{ overrides().length }})</h3>
+      @if (overrides().length === 0) {
+        <div class="cs-empty">
+          <mat-icon>history</mat-icon>
+          <p>No emergency overrides have been granted.</p>
+        </div>
+      } @else {
+        <div class="cs-table-wrap">
+          <table class="cs-table">
+            <thead>
+              <tr>
+                <th>Collector</th>
+                <th>Approved By</th>
+                <th class="right">Exposure at Grant</th>
+                <th>Reason &amp; Audit Remarks</th>
+                <th>Valid Until</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (o of overrides(); track o.id) {
+                <tr>
+                  <td><strong>{{ o.collectorName }}</strong></td>
+                  <td>{{ o.approvedByName }}</td>
+                  <td class="right"><strong>{{ o.unsettledAmountAtGrant | inr }}</strong></td>
+                  <td>
+                    <strong>{{ o.reasonCode.replaceAll('_', ' ') }}</strong>
+                    <div class="cs-muted">{{ o.reasonRemarks }}</div>
+                    @if (o.revokeReason) {
+                      <div class="cs-muted">Revoked by {{ o.revokedByName }}: {{ o.revokeReason }}</div>
+                    }
+                  </td>
+                  <td>{{ o.validUntil | appDate }}</td>
+                  <td>
+                    <span class="cs-badge cs-badge--{{ o.status.toLowerCase() }}">
+                      {{ o.status.replaceAll('_', ' ') }}
+                    </span>
+                  </td>
+                  <td>
+                    @if (canOverride() && o.status === 'ACTIVE') {
+                      <button type="button" class="cs-btn cs-btn--danger cs-btn--sm" (click)="openRevokeModal(o)">
+                        Revoke
+                      </button>
+                    } @else {
+                      <span class="cs-muted">—</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Grant 24h Emergency Override Modal -->
+  @if (overrideTarget(); as target) {
+    <div class="cs-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cs-override-title" (click)="overrideTarget.set(null)">
+      <div class="cs-modal cs-modal--md" (click)="$event.stopPropagation()">
+        <div class="cs-modal__hdr">
+          <h3 id="cs-override-title">Grant 24-Hour Emergency Override</h3>
+          <button type="button" class="cs-btn cs-btn--ghost cs-btn--sm" aria-label="Close" (click)="overrideTarget.set(null)">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        <div class="cs-modal__body">
+          <div class="cs-banner cs-banner--info cs-mb-md">
+            <mat-icon>admin_panel_settings</mat-icon>
+            <div>
+              <strong>{{ target.fullName }} — {{ target.totalUnsettledAmount | inr }} Unsettled</strong>
+              <p>Active Exposure Cap: {{ (overrideMaxCap() ?? 50000) | inr }}. No back-to-back override is allowed before this collector settles.</p>
+            </div>
+          </div>
+
+          <div class="cs-field cs-mb-sm">
+            <label>Reason Code *</label>
+            <select [(ngModel)]="overrideReasonCode">
+              <option value="ACCOUNTS_DESK_CLOSED">Accounts Desk Closed / Holiday</option>
+              <option value="COURIER_UNAVAILABLE">Courier / Transit Breakdown</option>
+              <option value="EMERGENCY_ADMISSION_RUSH">Peak Admission Emergency</option>
+              <option value="SYSTEM_DOWNTIME">System / Network Downtime</option>
+            </select>
+          </div>
+          <div class="cs-field">
+            <label>
+              Audit Remarks (Min. 25 characters ·
+              <span class="cs-char-count" [class.cs-char-count--ok]="overrideRemarks.trim().length >= 25">
+                {{ overrideRemarks.trim().length }}/25
+              </span>) *
+            </label>
+            <textarea
+              rows="3"
+              [(ngModel)]="overrideRemarks"
+              placeholder="Explain emergency circumstances for the permanent audit trail…"></textarea>
+          </div>
+        </div>
+        <div class="cs-modal__ftr">
+          <button type="button" class="cs-btn cs-btn--secondary" (click)="overrideTarget.set(null)">Cancel</button>
+          <button
+            type="button"
+            class="cs-btn cs-btn--primary"
+            [disabled]="busy() || overrideRemarks.trim().length < 25"
+            (click)="submitOverride()">
+            Confirm 24h Override
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Revoke Active Override Modal -->
+  @if (revokeTarget(); as rt) {
+    <div class="cs-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cs-revoke-title" (click)="revokeTarget.set(null)">
+      <div class="cs-modal cs-modal--sm" (click)="$event.stopPropagation()">
+        <div class="cs-modal__hdr">
+          <h3 id="cs-revoke-title">Revoke Emergency Override</h3>
+          <button type="button" class="cs-btn cs-btn--ghost cs-btn--sm" aria-label="Close" (click)="revokeTarget.set(null)">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        <div class="cs-modal__body">
+          <p class="cs-mb-md">
+            Revoking this override will immediately re-block <strong>{{ rt.collectorName }}</strong> from collecting new payments until their prior-day receipts are settled.
+          </p>
+          <div class="cs-field">
+            <label>Revocation Reason (Min. 5 characters) *</label>
+            <input type="text" [(ngModel)]="revokeReason" placeholder="Enter reason for revoking override…" />
+          </div>
+        </div>
+        <div class="cs-modal__ftr">
+          <button type="button" class="cs-btn cs-btn--secondary" (click)="revokeTarget.set(null)">Cancel</button>
+          <button type="button" class="cs-btn cs-btn--danger" [disabled]="busy() || revokeReason.trim().length < 5" (click)="submitRevoke()">
+            Confirm Revoke
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

@@ -59,8 +59,23 @@ class PasswordChangeServiceTest {
 
         service.changePassword(new ChangePasswordRequest("OldPass1", "NewPass2"));
 
-        verify(keycloakAdminService).resetPassword(KEYCLOAK_USER_ID, "NewPass2");
-        verify(keycloakAdminService).logoutUserSessions(KEYCLOAK_USER_ID);
+        verify(keycloakAdminService).resetPassword(KEYCLOAK_USER_ID, USERNAME, "NewPass2");
+        verify(keycloakAdminService).logoutUserSessions(KEYCLOAK_USER_ID, USERNAME);
+    }
+
+    @Test
+    void changePassword_fallsBackToUsernameLookup_whenAppUserHasNoKeycloakId() {
+        setJwt(USERNAME);
+        AppUser user = appUser();
+        user.setKeycloakUserId(null);
+        when(appUserRepository.findByKeycloakUsername(USERNAME)).thenReturn(Optional.of(user));
+        when(keycloakAdminService.findUserIdByUsername(USERNAME)).thenReturn(Optional.of("resolved-uuid"));
+        when(keycloakAdminService.verifyPassword(USERNAME, "OldPass1")).thenReturn(true);
+
+        service.changePassword(new ChangePasswordRequest("OldPass1", "NewPass2"));
+
+        verify(keycloakAdminService).resetPassword("resolved-uuid", USERNAME, "NewPass2");
+        verify(keycloakAdminService).logoutUserSessions("resolved-uuid", USERNAME);
     }
 
     @Test
@@ -73,8 +88,8 @@ class PasswordChangeServiceTest {
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("Current password is incorrect");
 
-        verify(keycloakAdminService, never()).resetPassword(anyString(), anyString());
-        verify(keycloakAdminService, never()).logoutUserSessions(anyString());
+        verify(keycloakAdminService, never()).resetPassword(anyString(), anyString(), anyString());
+        verify(keycloakAdminService, never()).logoutUserSessions(anyString(), anyString());
     }
 
     @Test

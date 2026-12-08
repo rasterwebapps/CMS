@@ -83,5 +83,6 @@
       ]
     }
   ],
-  "loginTheme": "cms"
+  "loginTheme": "cms",
+  "passwordPolicy": "length(8) and upperCase(1) and digits(1)"
 }

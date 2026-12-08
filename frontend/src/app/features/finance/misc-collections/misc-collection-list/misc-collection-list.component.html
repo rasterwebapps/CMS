@@ -1,0 +1,810 @@
+<div class="mc-page">
+  <!-- Header -->
+  <header class="mc-header">
+    <div>
+      <h1 class="mc-title">Misc <em>Cash Collections</em></h1>
+      <p class="mc-subtitle">
+        Record non-fee collections from students, whole classes, faculty, and waste/surplus sales.
+        Save as draft, review, and confirm to send Cash entries to My Cash Drawer for EOD settlement.
+      </p>
+    </div>
+    <div class="mc-header-actions">
+      @if (canManageCategories()) {
+        <button type="button" class="mc-btn mc-btn--outline" (click)="openCategoryManager()">
+          <mat-icon>category</mat-icon>
+          <span>Categories</span>
+        </button>
+      }
+      @if (canExport()) {
+        <button type="button" class="mc-btn mc-btn--outline" (click)="exportCsv()">
+          <mat-icon>download</mat-icon>
+          <span>Export CSV</span>
+        </button>
+      }
+      @if (canCreate()) {
+        <button type="button" class="mc-btn mc-btn--primary" (click)="openCreateForm()">
+          <mat-icon>add</mat-icon>
+          <span>New Misc Entry</span>
+        </button>
+      }
+    </div>
+  </header>
+
+  <!-- Collector Eligibility / Blocked Alert -->
+  @if (collectorStatus(); as st) {
+    @if (!st.eligibleToCollect) {
+      <div class="mc-banner mc-banner--danger" role="alert">
+        <mat-icon>block</mat-icon>
+        <div class="mc-banner-body">
+          <strong>Cash Collection Paused:</strong> {{ st.blockReason }}
+        </div>
+        <a class="mc-banner-link" routerLink="/cash-settlements/my-drawer">Open My Cash Drawer</a>
+      </div>
+    }
+    @if ((st.unconfirmedMiscCount ?? 0) > 0) {
+      <div class="mc-banner mc-banner--warning" role="status">
+        <mat-icon>pending_actions</mat-icon>
+        <div class="mc-banner-body">
+          <strong>Unconfirmed Draft Guard:</strong> You have
+          <span class="mc-num">{{ st.unconfirmedMiscCount }}</span> unconfirmed draft(s) totaling
+          <span class="mc-num">{{ st.unconfirmedMiscAmount | inr }}</span>.
+          Confirm all drafts before EOD Settlement Batch or Drawer Handover.
+        </div>
+        <button type="button" class="mc-banner-btn" (click)="filterPendingDrafts()">
+          Show Drafts
+        </button>
+      </div>
+    }
+  }
+
+  <!-- KPI Strip -->
+  @if (kpi(); as s) {
+    <section class="mc-kpi-grid" aria-label="Collection Summary">
+      <article class="mc-kpi-card">
+        <span class="mc-kpi-label">Confirmed Total</span>
+        <span class="mc-kpi-value mc-num">{{ s.totalConfirmedAmount | inr }}</span>
+        <span class="mc-kpi-sub">{{ s.totalConfirmedCount }} confirmed entries</span>
+      </article>
+      <article class="mc-kpi-card mc-kpi-card--warning">
+        <span class="mc-kpi-label">Pending Drafts</span>
+        <span class="mc-kpi-value mc-num">{{ s.draftAmount | inr }}</span>
+        <span class="mc-kpi-sub">{{ s.draftCount }} awaiting confirmation</span>
+      </article>
+      <article class="mc-kpi-card mc-kpi-card--info">
+        <span class="mc-kpi-label">Unsettled Cash</span>
+        <span class="mc-kpi-value mc-num">{{ s.unsettledCashAmount | inr }}</span>
+        <span class="mc-kpi-sub">{{ s.unsettledCashCount }} in drawer / transit</span>
+      </article>
+      <article class="mc-kpi-card mc-kpi-card--success">
+        <span class="mc-kpi-label">Settled / Deposited Cash</span>
+        <span class="mc-kpi-value mc-num">{{ s.settledCashAmount | inr }}</span>
+        <span class="mc-kpi-sub">{{ s.settledCashCount }} settled at Accounts</span>
+      </article>
+      <article class="mc-kpi-card">
+        <span class="mc-kpi-label">Digital (UPI / Bank)</span>
+        <span class="mc-kpi-value mc-num">{{ s.digitalAmount | inr }}</span>
+        <span class="mc-kpi-sub">{{ s.digitalCount }} realized · {{ s.voidedCount }} voided</span>
+      </article>
+    </section>
+  }
+
+  <!-- Filter Bar -->
+  <section class="mc-filters" aria-label="Filter Collections">
+    <div class="mc-filter-field mc-filter-field--search">
+      <mat-icon>search</mat-icon>
+      <input
+        type="text"
+        [(ngModel)]="search"
+        (keyup.enter)="applyFilters()"
+        placeholder="Search MSC #, payer, waste item, UTR, remarks..."
+        aria-label="Search misc collections" />
+    </div>
+
+    <select [(ngModel)]="filterEntryStatus" (change)="applyFilters()" aria-label="Entry Status">
+      <option value="">All Entry States</option>
+      <option value="DRAFT">Draft (Unconfirmed)</option>
+      <option value="CONFIRMED">Confirmed</option>
+      <option value="VOIDED">Voided</option>
+    </select>
+
+    <select [(ngModel)]="filterCategoryId" (change)="applyFilters()" aria-label="Category">
+      <option [ngValue]="null">All Categories</option>
+      @for (c of categories(); track c.id) {
+        <option [ngValue]="c.id">{{ c.name }}</option>
+      }
+    </select>
+
+    <select [(ngModel)]="filterSourceType" (change)="applyFilters()" aria-label="Source Type">
+      <option value="">All Sources</option>
+      <option value="INDIVIDUAL_STUDENT">Student (Individual)</option>
+      <option value="STUDENT_CLASS">Student (Whole Class)</option>
+      <option value="INDIVIDUAL_FACULTY">Faculty (Individual)</option>
+      <option value="FACULTY_GROUP">Faculty (Group)</option>
+      <option value="WASTE_OR_ITEM_SALE">Waste / Item Sale</option>
+    </select>
+
+    <select [(ngModel)]="filterPaymentMode" (change)="applyFilters()" aria-label="Payment Mode">
+      <option value="">All Modes</option>
+      <option value="CASH">Cash</option>
+      <option value="UPI">UPI</option>
+      <option value="BANK_TRANSFER">Bank Transfer</option>
+    </select>
+
+    <input type="date" [(ngModel)]="filterFromDate" (change)="applyFilters()" aria-label="From Date" />
+    <input type="date" [(ngModel)]="filterToDate" (change)="applyFilters()" aria-label="To Date" />
+
+    <button type="button" class="mc-btn mc-btn--ghost" (click)="resetFilters()">Reset</button>
+  </section>
+
+  <!-- Register Table -->
+  <section class="mc-table-card">
+    @if (loading()) {
+      <div class="mc-empty">
+        <mat-spinner diameter="32"></mat-spinner>
+        <span>Loading collections...</span>
+      </div>
+    } @else if (items().length === 0) {
+      <div class="mc-empty">
+        <mat-icon>inbox</mat-icon>
+        <p>No miscellaneous cash collections found for the selected filters.</p>
+      </div>
+    } @else {
+      <div class="mc-table-wrap">
+        <table class="mc-table">
+          <thead>
+            <tr>
+              <th>Ref #</th>
+              <th>Date</th>
+              <th>Category &amp; Source</th>
+              <th>Payer / Waste Item</th>
+              <th>Mode</th>
+              <th class="mc-col-right">Amount</th>
+              <th>Entry State</th>
+              <th>Settlement</th>
+              <th>Collector</th>
+              <th class="mc-col-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items(); track item.id) {
+              <tr [class.mc-row--voided]="item.entryStatus === 'VOIDED'">
+                <td class="mc-mono">{{ item.referenceNumber }}</td>
+                <td>{{ item.paymentDate | appDate }}</td>
+                <td>
+                  <div class="mc-cell-main">{{ item.categoryName }}</div>
+                  <div class="mc-cell-sub">{{ sourceLabel(item.sourceType) }}</div>
+                </td>
+                <td>
+                  <div class="mc-cell-main">
+                    {{ item.payerName }}
+                    @if (item.memberCount > 1) {
+                      <span class="mc-pill mc-pill--neutral">{{ item.memberCount }} members</span>
+                    }
+                  </div>
+                  @if (item.payerIdentifier || item.transactionReference) {
+                    <div class="mc-cell-sub mc-mono">
+                      {{ item.payerIdentifier }}
+                      @if (item.transactionReference) {
+                        <span> · UTR: {{ item.transactionReference }}</span>
+                      }
+                    </div>
+                  }
+                </td>
+                <td>
+                  <span class="mc-pill" [class.mc-pill--primary]="item.paymentMode === 'CASH'" [class.mc-pill--info]="item.paymentMode !== 'CASH'">
+                    {{ item.paymentMode }}
+                  </span>
+                </td>
+                <td class="mc-col-right mc-num mc-amount">
+                  {{ item.totalAmount | inr }}
+                  @if (item.amountOrModeEdited) {
+                    <div class="mc-cell-sub">
+                      <span class="mc-pill mc-pill--warning">Edited</span>
+                    </div>
+                  }
+                </td>
+                <td>
+                  <span class="mc-pill"
+                    [class.mc-pill--warning]="item.entryStatus === 'DRAFT'"
+                    [class.mc-pill--success]="item.entryStatus === 'CONFIRMED'"
+                    [class.mc-pill--danger]="item.entryStatus === 'VOIDED'">
+                    {{ item.entryStatus }}
+                  </span>
+                </td>
+                <td>
+                  <span class="mc-pill"
+                    [class.mc-pill--neutral]="item.settlementStatus === 'NOT_CONFIRMED' || item.settlementStatus === 'NOT_APPLICABLE'"
+                    [class.mc-pill--warning]="item.settlementStatus === 'UNSETTLED' || item.settlementStatus === 'PENDING_PEER_HANDOVER'"
+                    [class.mc-pill--info]="item.settlementStatus === 'IN_SETTLEMENT'"
+                    [class.mc-pill--success]="item.settlementStatus === 'SETTLED' || item.settlementStatus === 'BANK_DEPOSITED'"
+                    [class.mc-pill--danger]="item.settlementStatus === 'VOIDED'">
+                    {{ settlementLabel(item.settlementStatus) }}
+                  </span>
+                  @if (item.settlementNumber) {
+                    <div class="mc-cell-sub mc-mono">{{ item.settlementNumber }}</div>
+                  }
+                </td>
+                <td>
+                  <div class="mc-cell-main">{{ item.collectedByName }}</div>
+                  @if (item.currentCustodianName !== item.collectedByName) {
+                    <div class="mc-cell-sub">Custodian: {{ item.currentCustodianName }}</div>
+                  }
+                </td>
+                <td class="mc-col-right">
+                  <div class="mc-row-actions">
+                    <button type="button" class="mc-icon-btn" title="View Details" (click)="openDetail(item)">
+                      <mat-icon>visibility</mat-icon>
+                    </button>
+                    @if (item.entryStatus === 'DRAFT' && canEdit()) {
+                      <button type="button" class="mc-icon-btn" title="Edit Draft" (click)="openEditDraft(item)">
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                    }
+                    @if (item.entryStatus === 'DRAFT' && canConfirm()) {
+                      <button type="button" class="mc-icon-btn mc-icon-btn--confirm" title="Confirm to Drawer" (click)="openConfirmModal(item)">
+                        <mat-icon>check_circle</mat-icon>
+                      </button>
+                    }
+                    @if (isVoidable(item)) {
+                      <button type="button" class="mc-icon-btn mc-icon-btn--danger" title="Admin Void (Pre-Settlement)" (click)="openVoidModal(item)">
+                        <mat-icon>block</mat-icon>
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (totalPages() > 1) {
+        <footer class="mc-pagination">
+          <span>Showing page {{ page + 1 }} of {{ totalPages() }} ({{ totalElements() }} entries)</span>
+          <div class="mc-page-btns">
+            <button type="button" class="mc-btn mc-btn--outline" [disabled]="page === 0" (click)="goToPage(page - 1)">Previous</button>
+            <button type="button" class="mc-btn mc-btn--outline" [disabled]="page + 1 >= totalPages()" (click)="goToPage(page + 1)">Next</button>
+          </div>
+        </footer>
+      }
+    }
+  </section>
+</div>
+
+<!-- DETAIL FLYOUT -->
+@if (selectedDetail(); as d) {
+  <cms-flyout-panel width="540px" ariaLabel="Miscellaneous Collection Details" (closed)="closeDetail()">
+    <div flyoutHeader class="mc-flyout-head">
+      <div>
+        <span class="mc-mono mc-ref-badge">{{ d.collection.referenceNumber }}</span>
+        <h2>{{ d.collection.categoryName }}</h2>
+      </div>
+      <span class="mc-pill"
+        [class.mc-pill--warning]="d.collection.entryStatus === 'DRAFT'"
+        [class.mc-pill--success]="d.collection.entryStatus === 'CONFIRMED'"
+        [class.mc-pill--danger]="d.collection.entryStatus === 'VOIDED'">
+        {{ d.collection.entryStatus }}
+      </span>
+    </div>
+
+    <div flyoutBody class="mc-flyout-body">
+      <div class="mc-detail-amount-box">
+        <div>
+          <span class="mc-detail-label">Total Amount</span>
+          <div class="mc-detail-amount mc-num">{{ d.collection.totalAmount | inr }}</div>
+        </div>
+        <div class="mc-detail-meta-right">
+          <span class="mc-pill mc-pill--primary">{{ d.collection.paymentMode }}</span>
+          <span class="mc-detail-sub">{{ settlementLabel(d.collection.settlementStatus) }}</span>
+        </div>
+      </div>
+
+      @if (d.collection.amountOrModeEdited) {
+        <div class="mc-banner mc-banner--warning">
+          <mat-icon>history</mat-icon>
+          <div class="mc-banner-body">
+            <strong>Edited Before Confirm:</strong> Original entry was
+            <span class="mc-num">{{ d.collection.originalAmount | inr }}</span> ({{ d.collection.originalPaymentMode }}).
+            Edited {{ d.collection.editCount }} time(s) by {{ d.lastEditedByName || '—' }}.
+          </div>
+        </div>
+      }
+
+      @if (d.collection.entryStatus === 'VOIDED') {
+        <div class="mc-banner mc-banner--danger">
+          <mat-icon>block</mat-icon>
+          <div class="mc-banner-body">
+            <strong>Voided by {{ d.collection.voidedByName }}:</strong> {{ d.collection.voidReason }}
+          </div>
+        </div>
+      }
+
+      <dl class="mc-detail-grid">
+        <div><dt>Source</dt><dd>{{ sourceLabel(d.collection.sourceType) }}</dd></div>
+        <div><dt>Entry Mode</dt><dd>{{ d.collection.entryMode }}</dd></div>
+        <div><dt>Payer / Scope</dt><dd>{{ d.collection.payerName }}</dd></div>
+        <div><dt>Payment Date</dt><dd>{{ d.collection.paymentDate | appDate }}</dd></div>
+        @if (d.collection.transactionReference) {
+          <div><dt>UTR / Ref #</dt><dd class="mc-mono">{{ d.collection.transactionReference }}</dd></div>
+        }
+        @if (d.collection.settlementNumber) {
+          <div><dt>Settlement Batch</dt><dd class="mc-mono">{{ d.collection.settlementNumber }}</dd></div>
+        }
+        @if (d.collection.itemDescription) {
+          <div><dt>Item / Waste Sold</dt><dd>{{ d.collection.itemDescription }}</dd></div>
+        }
+        @if (d.itemQuantity) {
+          <div><dt>Quantity</dt><dd class="mc-num">{{ d.itemQuantity }} {{ d.itemUnit || '' }}</dd></div>
+        }
+        @if (d.collection.buyerName) {
+          <div><dt>Buyer</dt><dd>{{ d.collection.buyerName }} {{ d.buyerPhone ? '(' + d.buyerPhone + ')' : '' }}</dd></div>
+        }
+        <div><dt>Collected By</dt><dd>{{ d.collection.collectedByName }}</dd></div>
+        <div><dt>Current Custodian</dt><dd>{{ d.collection.currentCustodianName }}</dd></div>
+        @if (d.collection.confirmedByName) {
+          <div><dt>Confirmed By</dt><dd>{{ d.collection.confirmedByName }}</dd></div>
+        }
+      </dl>
+
+      @if (d.collection.remarks) {
+        <div class="mc-remarks-box">
+          <span class="mc-detail-label">Remarks</span>
+          <p>{{ d.collection.remarks }}</p>
+        </div>
+      }
+
+      @if (d.members.length > 0) {
+        <div class="mc-members-section">
+          <h3>Member Breakdown ({{ d.members.length }})</h3>
+          <table class="mc-table mc-table--compact">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>ID</th>
+                <th class="mc-col-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of d.members; track m.id) {
+                <tr>
+                  <td>{{ m.memberName }}</td>
+                  <td class="mc-mono">{{ m.memberIdentifier || '—' }}</td>
+                  <td class="mc-col-right mc-num">{{ m.amount | inr }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+
+    <div flyoutFooter class="mc-flyout-foot">
+      <button type="button" class="mc-btn mc-btn--outline" (click)="closeDetail()">Close</button>
+      @if (d.collection.entryStatus === 'DRAFT' && canEdit()) {
+        <button type="button" class="mc-btn mc-btn--outline" (click)="openEditDraft(d.collection)">
+          <mat-icon>edit</mat-icon> Edit Draft
+        </button>
+      }
+      @if (d.collection.entryStatus === 'DRAFT' && canConfirm()) {
+        <button type="button" class="mc-btn mc-btn--primary" (click)="openConfirmModal(d.collection)">
+          <mat-icon>check_circle</mat-icon> Confirm
+        </button>
+      }
+      @if (isVoidable(d.collection)) {
+        <button type="button" class="mc-btn mc-btn--danger" (click)="openVoidModal(d.collection)">
+          <mat-icon>block</mat-icon> Void
+        </button>
+      }
+    </div>
+  </cms-flyout-panel>
+}
+
+<!-- CREATE / EDIT DRAFT FLYOUT -->
+@if (showFormFlyout()) {
+  <cms-flyout-panel width="640px" ariaLabel="Misc Cash Collection Form" (closed)="closeFormFlyout()">
+    <div flyoutHeader class="mc-flyout-head">
+      <div>
+        <h2>{{ editingId() ? 'Edit Draft ' + editingRef() : 'New Misc Cash Collection' }}</h2>
+        <p class="mc-flyout-sub">Saves as Draft first. You can edit before confirming to My Cash Drawer.</p>
+      </div>
+    </div>
+
+    <div flyoutBody class="mc-flyout-body">
+      <!-- Source Tabs -->
+      <div class="mc-tabs" role="tablist" aria-label="Collection Source">
+        <button type="button" role="tab" [attr.aria-selected]="formTab === 'STUDENT'"
+          class="mc-tab" [class.mc-tab--active]="formTab === 'STUDENT'" (click)="switchFormTab('STUDENT')">
+          <mat-icon>school</mat-icon> Student
+        </button>
+        <button type="button" role="tab" [attr.aria-selected]="formTab === 'FACULTY'"
+          class="mc-tab" [class.mc-tab--active]="formTab === 'FACULTY'" (click)="switchFormTab('FACULTY')">
+          <mat-icon>badge</mat-icon> Faculty
+        </button>
+        <button type="button" role="tab" [attr.aria-selected]="formTab === 'SALE'"
+          class="mc-tab" [class.mc-tab--active]="formTab === 'SALE'" (click)="switchFormTab('SALE')">
+          <mat-icon>recycling</mat-icon> Waste / Item Sale
+        </button>
+      </div>
+
+      <!-- Category -->
+      <div class="mc-form-row">
+        <label class="mc-field">
+          <span>Category *</span>
+          <select [(ngModel)]="formCategoryId">
+            <option [ngValue]="null">-- Select Category --</option>
+            @for (c of filteredFormCategories(); track c.id) {
+              <option [ngValue]="c.id">{{ c.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="mc-field">
+          <span>Payment Date *</span>
+          <input type="date" [(ngModel)]="formPaymentDate" />
+        </label>
+      </div>
+
+      <!-- STUDENT TAB -->
+      @if (formTab === 'STUDENT') {
+        <div class="mc-seg-toggle">
+          <button type="button" class="mc-seg-btn" [class.mc-seg-btn--active]="studentScope === 'INDIVIDUAL'"
+            (click)="studentScope = 'INDIVIDUAL'">Individual Student</button>
+          <button type="button" class="mc-seg-btn" [class.mc-seg-btn--active]="studentScope === 'CLASS'"
+            (click)="studentScope = 'CLASS'">Whole Class</button>
+        </div>
+
+        <div class="mc-form-row">
+          <label class="mc-field">
+            <span>Program *</span>
+            <select [(ngModel)]="formProgramId" (change)="loadStudentRosterForForm()">
+              <option [ngValue]="null">-- Select Program --</option>
+              @for (p of programs(); track p.id) {
+                <option [ngValue]="p.id">{{ p.name }}</option>
+              }
+            </select>
+          </label>
+          <label class="mc-field">
+            <span>Year / Semester</span>
+            <input type="number" min="1" max="10" [(ngModel)]="formSemester" (change)="loadStudentRosterForForm()" placeholder="e.g. 1" />
+          </label>
+        </div>
+
+        @if (studentScope === 'INDIVIDUAL') {
+          <label class="mc-field">
+            <span>Select Student *</span>
+            <select [(ngModel)]="formStudentId">
+              <option [ngValue]="null">-- Select Student --</option>
+              @for (s of studentOptions(); track s.id) {
+                <option [ngValue]="s.id">{{ s.fullName }} ({{ s.identifier || 'No Roll #' }})</option>
+              }
+            </select>
+          </label>
+        } @else {
+          <div class="mc-seg-toggle">
+            <button type="button" class="mc-seg-btn" [class.mc-seg-btn--active]="groupEntryMode === 'LUMP_SUM'"
+              (click)="groupEntryMode = 'LUMP_SUM'">Single Lump-Sum</button>
+            <button type="button" class="mc-seg-btn" [class.mc-seg-btn--active]="groupEntryMode === 'BULK_MEMBER_LIST'"
+              (click)="groupEntryMode = 'BULK_MEMBER_LIST'">Bulk Per-Student Checklist</button>
+          </div>
+
+          @if (groupEntryMode === 'LUMP_SUM') {
+            <label class="mc-field">
+              <span>Approx. Student Count</span>
+              <input type="number" min="1" [(ngModel)]="formMemberCount" />
+            </label>
+          } @else {
+            <div class="mc-checklist-toolbar">
+              <mat-checkbox color="primary" [checked]="allChecklistSelected()" [indeterminate]="someChecklistSelected()"
+                (change)="toggleAllChecklist($event.checked)">
+                Select All ({{ selectedChecklistCount() }}/{{ checklist().length }})
+              </mat-checkbox>
+              <div class="mc-uniform-box">
+                <input type="number" min="1" [(ngModel)]="uniformAmount" placeholder="Uniform ₹" />
+                <button type="button" class="mc-btn mc-btn--outline" (click)="applyUniformAmount()">Apply to Selected</button>
+              </div>
+            </div>
+            <div class="mc-checklist-list">
+              @if (loadingRoster()) {
+                <div class="mc-empty-sm">Loading students...</div>
+              } @else if (checklist().length === 0) {
+                <div class="mc-empty-sm">Select a Program (and optional Year/Semester) to load active students.</div>
+              } @else {
+                @for (row of checklist(); track row.member.id; let idx = $index) {
+                  <div class="mc-checklist-row" [class.mc-checklist-row--selected]="row.selected">
+                    <mat-checkbox color="primary" [checked]="row.selected" (change)="toggleChecklistRow(idx, $event.checked)">
+                      <span class="mc-member-name">{{ row.member.fullName }}</span>
+                      <span class="mc-member-id mc-mono">{{ row.member.identifier || '' }}</span>
+                    </mat-checkbox>
+                    <input type="number" min="1" class="mc-checklist-amt" [(ngModel)]="row.amount"
+                      [disabled]="!row.selected" placeholder="₹" aria-label="Amount" />
+                  </div>
+                }
+              }
+            </div>
+          }
+        }
+      }
+
+      <!-- FACULTY TAB -->
+      @if (formTab === 'FACULTY') {
+        <div class="mc-seg-toggle">
+          <button type="button" class="mc-seg-btn" [class.mc-seg-btn--active]="facultyScope === 'INDIVIDUAL'"
+            (click)="facultyScope = 'INDIVIDUAL'">Individual Faculty</button>
+          <button type="button" class="mc-seg-btn" [class.mc-seg-btn--active]="facultyScope === 'GROUP'"
+            (click)="facultyScope = 'GROUP'">Faculty Group</button>
+        </div>
+
+        <label class="mc-field">
+          <span>Department / Speciality (Optional filter)</span>
+          <select [(ngModel)]="formSpecialityId" (change)="loadFacultyRosterForForm()">
+            <option [ngValue]="null">All Departments</option>
+            @for (sp of specialities(); track sp.id) {
+              <option [ngValue]="sp.id">{{ sp.name }}</option>
+            }
+          </select>
+        </label>
+
+        @if (facultyScope === 'INDIVIDUAL') {
+          <label class="mc-field">
+            <span>Select Faculty *</span>
+            <select [(ngModel)]="formFacultyId">
+              <option [ngValue]="null">-- Select Faculty --</option>
+              @for (f of facultyOptions(); track f.id) {
+                <option [ngValue]="f.id">{{ f.fullName }} ({{ f.identifier }})</option>
+              }
+            </select>
+          </label>
+        } @else {
+          <div class="mc-seg-toggle">
+            <button type="button" class="mc-seg-btn" [class.mc-seg-btn--active]="groupEntryMode === 'LUMP_SUM'"
+              (click)="groupEntryMode = 'LUMP_SUM'">Single Lump-Sum</button>
+            <button type="button" class="mc-seg-btn" [class.mc-seg-btn--active]="groupEntryMode === 'BULK_MEMBER_LIST'"
+              (click)="groupEntryMode = 'BULK_MEMBER_LIST'">Bulk Per-Faculty Checklist</button>
+          </div>
+
+          @if (groupEntryMode === 'LUMP_SUM') {
+            <label class="mc-field">
+              <span>Faculty Count</span>
+              <input type="number" min="1" [(ngModel)]="formMemberCount" />
+            </label>
+          } @else {
+            <div class="mc-checklist-toolbar">
+              <mat-checkbox color="primary" [checked]="allChecklistSelected()" [indeterminate]="someChecklistSelected()"
+                (change)="toggleAllChecklist($event.checked)">
+                Select All ({{ selectedChecklistCount() }}/{{ checklist().length }})
+              </mat-checkbox>
+              <div class="mc-uniform-box">
+                <input type="number" min="1" [(ngModel)]="uniformAmount" placeholder="Uniform ₹" />
+                <button type="button" class="mc-btn mc-btn--outline" (click)="applyUniformAmount()">Apply to Selected</button>
+              </div>
+            </div>
+            <div class="mc-checklist-list">
+              @for (row of checklist(); track row.member.id; let idx = $index) {
+                <div class="mc-checklist-row" [class.mc-checklist-row--selected]="row.selected">
+                  <mat-checkbox color="primary" [checked]="row.selected" (change)="toggleChecklistRow(idx, $event.checked)">
+                    <span class="mc-member-name">{{ row.member.fullName }}</span>
+                    <span class="mc-member-id mc-mono">{{ row.member.identifier || '' }}</span>
+                  </mat-checkbox>
+                  <input type="number" min="1" class="mc-checklist-amt" [(ngModel)]="row.amount"
+                    [disabled]="!row.selected" placeholder="₹" aria-label="Amount" />
+                </div>
+              }
+            </div>
+          }
+        }
+      }
+
+      <!-- WASTE / ITEM SALE TAB -->
+      @if (formTab === 'SALE') {
+        <label class="mc-field">
+          <span>Item / Waste Sold Description *</span>
+          <input type="text" [(ngModel)]="formItemDescription" placeholder="e.g. Old monitors, library newspapers, lab glassware scrap" />
+        </label>
+        <div class="mc-form-row">
+          <label class="mc-field">
+            <span>Buyer / Vendor Name *</span>
+            <input type="text" [(ngModel)]="formBuyerName" placeholder="Buyer full name or scrap dealer" />
+          </label>
+          <label class="mc-field">
+            <span>Buyer Phone (Optional)</span>
+            <input type="text" [(ngModel)]="formBuyerPhone" placeholder="Mobile number" />
+          </label>
+        </div>
+        <div class="mc-form-row">
+          <label class="mc-field">
+            <span>Quantity (Optional)</span>
+            <input type="number" min="0" step="0.01" [(ngModel)]="formItemQuantity" placeholder="e.g. 25" />
+          </label>
+          <label class="mc-field">
+            <span>Unit (Optional)</span>
+            <input type="text" [(ngModel)]="formItemUnit" placeholder="kg / units / lot" />
+          </label>
+        </div>
+      }
+
+      <!-- Payment Section -->
+      <div class="mc-divider"></div>
+      <div class="mc-form-row">
+        <label class="mc-field">
+          <span>Payment Mode *</span>
+          <select [(ngModel)]="formPaymentMode">
+            <option value="CASH" [disabled]="!editingId() && collectorStatus()?.eligibleToCollect === false">
+              Cash (EOD Cash Drawer)
+            </option>
+            <option value="UPI">UPI (UTR Required)</option>
+            <option value="BANK_TRANSFER">Bank Transfer (UTR Required)</option>
+          </select>
+        </label>
+
+        @if ((formTab === 'STUDENT' && studentScope === 'CLASS' && groupEntryMode === 'BULK_MEMBER_LIST') ||
+             (formTab === 'FACULTY' && facultyScope === 'GROUP' && groupEntryMode === 'BULK_MEMBER_LIST')) {
+          <div class="mc-field">
+            <span>Computed Total Amount</span>
+            <div class="mc-computed-amt mc-num">{{ checklistTotalAmount() | inr }}</div>
+          </div>
+        } @else {
+          <label class="mc-field">
+            <span>Amount (INR) *</span>
+            <input type="number" min="1" step="0.01" [(ngModel)]="formTotalAmount" placeholder="0.00" />
+          </label>
+        }
+      </div>
+
+      @if (formPaymentMode === 'UPI' || formPaymentMode === 'BANK_TRANSFER') {
+        <label class="mc-field">
+          <span>Transaction Reference / UTR # *</span>
+          <input type="text" [(ngModel)]="formTransactionRef" placeholder="Enter UTR / UPI Ref number" />
+        </label>
+      }
+
+      <label class="mc-field">
+        <span>Remarks</span>
+        <textarea rows="3" [(ngModel)]="formRemarks"
+          placeholder="e.g. All students in B.Sc Nursing Year 2 Term 1 paid excursion fee, or details of waste sold"></textarea>
+      </label>
+
+      <div class="mc-note-box">
+        <mat-icon>info</mat-icon>
+        <span>
+          No fee receipt is generated. Once <strong>Confirmed</strong>, this entry cannot be edited by cashiers,
+          and Cash entries move into <strong>My Cash Drawer</strong> for mandatory EOD settlement.
+        </span>
+      </div>
+    </div>
+
+    <div flyoutFooter class="mc-flyout-foot">
+      <button type="button" class="mc-btn mc-btn--outline" (click)="closeFormFlyout()">Cancel</button>
+      <button type="button" class="mc-btn mc-btn--outline" [disabled]="busy()" (click)="saveDraft(false)">
+        {{ editingId() ? 'Save Draft Changes' : 'Save as Draft' }}
+      </button>
+      @if (canConfirm()) {
+        <button type="button" class="mc-btn mc-btn--primary" [disabled]="busy()" (click)="saveDraft(true)">
+          Save &amp; Review to Confirm
+        </button>
+      }
+    </div>
+  </cms-flyout-panel>
+}
+
+<!-- REVIEW & CONFIRM DIALOG -->
+@if (confirmTarget(); as ct) {
+  <div class="mc-modal-backdrop" role="dialog" aria-modal="true" aria-label="Confirm Miscellaneous Collection">
+    <div class="mc-modal">
+      <div class="mc-modal-head">
+        <mat-icon>verified</mat-icon>
+        <h3>Review &amp; Confirm {{ ct.collection.referenceNumber }}</h3>
+      </div>
+      <div class="mc-modal-body">
+        <p class="mc-modal-lead">
+          Please verify all details before confirming. Once confirmed, editing is permanently locked.
+          @if (ct.collection.paymentMode === 'CASH') {
+            <strong>This Cash entry will immediately enter My Cash Drawer for EOD settlement.</strong>
+          }
+        </p>
+        <dl class="mc-detail-grid">
+          <div><dt>Category</dt><dd>{{ ct.collection.categoryName }}</dd></div>
+          <div><dt>Source</dt><dd>{{ sourceLabel(ct.collection.sourceType) }}</dd></div>
+          <div><dt>Payer / Item</dt><dd>{{ ct.collection.payerName }}</dd></div>
+          <div><dt>Amount</dt><dd class="mc-num mc-amount">{{ ct.collection.totalAmount | inr }}</dd></div>
+          <div><dt>Mode</dt><dd>{{ ct.collection.paymentMode }}</dd></div>
+          <div><dt>Date</dt><dd>{{ ct.collection.paymentDate | appDate }}</dd></div>
+        </dl>
+      </div>
+      <div class="mc-modal-foot">
+        <button type="button" class="mc-btn mc-btn--outline" (click)="confirmTarget.set(null)">Cancel</button>
+        <button type="button" class="mc-btn mc-btn--primary" [disabled]="busy()" (click)="executeConfirm()">
+          Confirm Entry
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ADMIN VOID DIALOG -->
+@if (voidTarget(); as vt) {
+  <div class="mc-modal-backdrop" role="dialog" aria-modal="true" aria-label="Void Miscellaneous Collection">
+    <div class="mc-modal">
+      <div class="mc-modal-head mc-modal-head--danger">
+        <mat-icon>block</mat-icon>
+        <h3>Admin Pre-Settlement Void — {{ vt.referenceNumber }}</h3>
+      </div>
+      <div class="mc-modal-body">
+        <p class="mc-modal-lead">
+          Voiding removes <strong class="mc-num">{{ vt.totalAmount | inr }}</strong> ({{ vt.paymentMode }})
+          from active totals and My Cash Drawer. The record remains permanently visible as <strong>VOIDED</strong>
+          in the register and audit log.
+        </p>
+        <label class="mc-field">
+          <span>Mandatory Void Reason (min 10 characters) *</span>
+          <textarea rows="3" [(ngModel)]="voidReason" placeholder="Explain why this pre-settlement entry is being voided..."></textarea>
+        </label>
+      </div>
+      <div class="mc-modal-foot">
+        <button type="button" class="mc-btn mc-btn--outline" (click)="voidTarget.set(null)">Cancel</button>
+        <button type="button" class="mc-btn mc-btn--danger" [disabled]="busy() || voidReason.trim().length < 10" (click)="executeVoid()">
+          Void Entry
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- CATEGORY MANAGER FLYOUT -->
+@if (showCategoryFlyout()) {
+  <cms-flyout-panel width="520px" ariaLabel="Manage Misc Collection Categories" (closed)="showCategoryFlyout.set(false)">
+    <div flyoutHeader class="mc-flyout-head">
+      <div>
+        <h2>Misc Collection Categories</h2>
+        <p class="mc-flyout-sub">Configure categories available for student, faculty, and waste selling collections.</p>
+      </div>
+    </div>
+    <div flyoutBody class="mc-flyout-body">
+      <div class="mc-cat-create">
+        <h3>Add New Category</h3>
+        <div class="mc-form-row">
+          <label class="mc-field">
+            <span>Code *</span>
+            <input type="text" [(ngModel)]="newCatCode" placeholder="e.g. SPORTS_EVENT" />
+          </label>
+          <label class="mc-field">
+            <span>Applicable Source *</span>
+            <select [(ngModel)]="newCatSource">
+              <option value="ALL">All Sources</option>
+              <option value="STUDENT">Student</option>
+              <option value="FACULTY">Faculty</option>
+              <option value="SALE">Waste / Item Sale</option>
+            </select>
+          </label>
+        </div>
+        <label class="mc-field">
+          <span>Display Name *</span>
+          <input type="text" [(ngModel)]="newCatName" placeholder="e.g. Sports / Cultural Event" />
+        </label>
+        <label class="mc-field">
+          <span>Description</span>
+          <input type="text" [(ngModel)]="newCatDesc" placeholder="Short description" />
+        </label>
+        <button type="button" class="mc-btn mc-btn--primary" [disabled]="busy()" (click)="createCategory()">
+          <mat-icon>add</mat-icon> Add Category
+        </button>
+      </div>
+
+      <div class="mc-divider"></div>
+      <div class="mc-cat-list">
+        @for (cat of categories(); track cat.id) {
+          <div class="mc-cat-item">
+            <div>
+              <div class="mc-cell-main">{{ cat.name }} <span class="mc-pill mc-pill--neutral">{{ cat.applicableSource }}</span></div>
+              <div class="mc-cell-sub mc-mono">{{ cat.code }}</div>
+            </div>
+            <button type="button" class="mc-btn mc-btn--outline" (click)="toggleCategoryActive(cat)">
+              {{ cat.active ? 'Deactivate' : 'Activate' }}
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+    <div flyoutFooter class="mc-flyout-foot">
+      <button type="button" class="mc-btn mc-btn--outline" (click)="showCategoryFlyout.set(false)">Close</button>
+    </div>
+  </cms-flyout-panel>
+}

@@ -27,6 +27,7 @@ public class FeeDemandController {
     }
 
     @GetMapping
+    @PreAuthorize("@perm.hasAny('STUDENT_FEE_VIEW', 'STUDENT_FEE_MANAGE', 'FEE_COLLECT')")
     public ResponseEntity<List<FeeDemandDto>> getDemands(
             @RequestParam(required = false) Long termInstanceId,
             @RequestParam(required = false) Long enrollmentId,
@@ -45,6 +46,7 @@ public class FeeDemandController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@perm.hasAny('STUDENT_FEE_VIEW', 'STUDENT_FEE_MANAGE', 'FEE_COLLECT')")
     public ResponseEntity<FeeDemandDto> getById(@PathVariable Long id) {
         return ResponseEntity.ok(feeDemandService.getById(id));
     }

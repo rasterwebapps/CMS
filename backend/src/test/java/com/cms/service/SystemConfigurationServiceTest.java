@@ -212,7 +212,9 @@ class SystemConfigurationServiceTest {
 
     @Test
     void shouldDeleteSystemConfiguration() {
-        when(systemConfigurationRepository.existsById(1L)).thenReturn(true);
+        SystemConfiguration existing = createConfig(1L, "penalty.daily_rate", "100",
+            "Daily rate", ConfigDataType.DECIMAL, "PENALTY", true);
+        when(systemConfigurationRepository.findById(1L)).thenReturn(Optional.of(existing));
 
         systemConfigurationService.delete(1L);
 
@@ -221,13 +223,119 @@ class SystemConfigurationServiceTest {
 
     @Test
     void shouldThrowWhenDeleteNotFound() {
-        when(systemConfigurationRepository.existsById(999L)).thenReturn(false);
+        when(systemConfigurationRepository.findById(999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> systemConfigurationService.delete(999L))
             .isInstanceOf(ResourceNotFoundException.class)
             .hasMessage("System configuration not found with id: 999");
 
         verify(systemConfigurationRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void shouldRecordAuditLogWhenUpdatingOverrideExposureCap() {
+        AuditLogService auditLogService = org.mockito.Mockito.mock(AuditLogService.class);
+        com.cms.util.CurrentUserResolver userResolver = org.mockito.Mockito.mock(com.cms.util.CurrentUserResolver.class);
+        when(userResolver.resolve()).thenReturn("devadmin");
+        org.springframework.test.util.ReflectionTestUtils.setField(systemConfigurationService, "auditLogService", auditLogService);
+        org.springframework.test.util.ReflectionTestUtils.setField(systemConfigurationService, "currentUserResolver", userResolver);
+
+        SystemConfiguration existing = createConfig(55L, SystemConfigurationService.SETTLEMENT_OVERRIDE_MAX_AMOUNT_KEY, "50000",
+            "Max exposure cap", ConfigDataType.DECIMAL, "FINANCE", true);
+        SystemConfigurationRequest updateReq = new SystemConfigurationRequest(
+            SystemConfigurationService.SETTLEMENT_OVERRIDE_MAX_AMOUNT_KEY, "250000",
+            "Max exposure cap", ConfigDataType.DECIMAL, "FINANCE", true);
+        when(systemConfigurationRepository.findById(55L)).thenReturn(Optional.of(existing));
+        when(systemConfigurationRepository.save(any(SystemConfiguration.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        SystemConfigurationResponse res = systemConfigurationService.update(55L, updateReq);
+        assertThat(res.configValue()).isEqualTo("250000");
+        verify(auditLogService).record(
+            org.mockito.ArgumentMatchers.eq("devadmin"),
+            org.mockito.ArgumentMatchers.eq("SYSTEM_CONFIG_UPDATED"),
+            org.mockito.ArgumentMatchers.eq("SystemConfiguration"),
+            org.mockito.ArgumentMatchers.eq("55"),
+            org.mockito.ArgumentMatchers.contains("50000 -> 250000"));
+    }
+
+    @Test
+    void shouldRejectNonPositiveOverrideExposureCap() {
+        SystemConfigurationRequest zeroReq = new SystemConfigurationRequest(
+            SystemConfigurationService.SETTLEMENT_OVERRIDE_MAX_AMOUNT_KEY, "0",
+            "Max exposure cap", ConfigDataType.DECIMAL, "FINANCE", true);
+        assertThatThrownBy(() -> systemConfigurationService.update(55L, zeroReq))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("greater than zero");
+
+        SystemConfigurationRequest invalidReq = new SystemConfigurationRequest(
+            SystemConfigurationService.SETTLEMENT_OVERRIDE_MAX_AMOUNT_KEY, "not-a-number",
+            "Max exposure cap", ConfigDataType.DECIMAL, "FINANCE", true);
+        assertThatThrownBy(() -> systemConfigurationService.upsert(invalidReq))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("valid positive number");
+    }
+
+    @Test
+    void shouldMaskSensitiveValuesInResponseAndPreserveSecretWhenMaskedSentinelSubmitted() {
+        SystemConfiguration secretCfg = createConfig(77L, "onebook.password", "s3cr3t!",
+            "OneBook password", ConfigDataType.STRING, "INTEGRATION", true);
+        SystemConfiguration apiKeyCfg = createConfig(78L, "onebook.api_key", "key-xyz",
+            "API key", ConfigDataType.STRING, "INTEGRATION", true);
+        SystemConfiguration webhookCfg = createConfig(79L, "onebook.webhook_secret", "wh-123",
+            "Webhook secret", ConfigDataType.STRING, "INTEGRATION", true);
+        SystemConfiguration emptySecret = createConfig(80L, "onebook.token", "",
+            "Empty token", ConfigDataType.STRING, "INTEGRATION", true);
+
+        when(systemConfigurationRepository.findByCategory("INTEGRATION"))
+            .thenReturn(List.of(secretCfg, apiKeyCfg, webhookCfg, emptySecret));
+
+        List<SystemConfigurationResponse> responses = systemConfigurationService.findByCategory("INTEGRATION");
+        assertThat(responses).extracting(SystemConfigurationResponse::configValue)
+            .containsExactly(
+                SystemConfigurationService.MASKED_SENTINEL,
+                SystemConfigurationService.MASKED_SENTINEL,
+                SystemConfigurationService.MASKED_SENTINEL,
+                ""
+            );
+
+        // Upserting the masked sentinel preserves the existing persisted secret
+        when(systemConfigurationRepository.findByConfigKey("onebook.password"))
+            .thenReturn(Optional.of(secretCfg));
+        when(systemConfigurationRepository.save(any(SystemConfiguration.class)))
+            .thenAnswer(inv -> inv.getArgument(0));
+
+        SystemConfigurationRequest unchangedReq = new SystemConfigurationRequest(
+            "onebook.password", SystemConfigurationService.MASKED_SENTINEL,
+            "OneBook password", ConfigDataType.STRING, "INTEGRATION", true);
+        SystemConfigurationResponse upsertRes = systemConfigurationService.upsert(unchangedReq);
+        assertThat(secretCfg.getConfigValue()).isEqualTo("s3cr3t!");
+        assertThat(upsertRes.configValue()).isEqualTo(SystemConfigurationService.MASKED_SENTINEL);
+
+        // Submitting a brand-new password updates the stored value
+        SystemConfigurationRequest rotateReq = new SystemConfigurationRequest(
+            "onebook.password", "new-pass-456",
+            "OneBook password", ConfigDataType.STRING, "INTEGRATION", true);
+        systemConfigurationService.upsert(rotateReq);
+        assertThat(secretCfg.getConfigValue()).isEqualTo("new-pass-456");
+    }
+
+    @Test
+    void shouldReturnOnlyAllowlistedPublicFlags() {
+        SystemConfiguration enabled = createConfig(1L, "onebook.enabled", "true",
+            "Enabled", ConfigDataType.BOOLEAN, "INTEGRATION", true);
+        SystemConfiguration college = createConfig(2L, "college.name", "SKS College",
+            "Name", ConfigDataType.STRING, "BRANDING", true);
+        SystemConfiguration secret = createConfig(3L, "onebook.password", "s3cr3t!",
+            "Secret", ConfigDataType.STRING, "INTEGRATION", true);
+
+        when(systemConfigurationRepository.findByConfigKeyIn(SystemConfigurationService.PUBLIC_FLAG_KEYS))
+            .thenReturn(List.of(enabled, college, secret));
+
+        java.util.Map<String, String> flags = systemConfigurationService.getPublicFlags();
+        assertThat(flags)
+            .containsEntry("onebook.enabled", "true")
+            .containsEntry("college.name", "SKS College")
+            .doesNotContainKey("onebook.password");
     }
 
     private SystemConfiguration createConfig(Long id, String configKey, String configValue,

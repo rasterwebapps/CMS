@@ -126,7 +126,7 @@ public class AppRoleService {
                     throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                         "You do not hold permission '" + p.getCode() + "' and cannot assign it");
                 }
-                if (!Permission.tierAllowsLevel(p.getTier(), requesterLevel)) {
+                if (!Permission.tierAllowsDelegate(p.getTier(), requesterLevel)) {
                     throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                         "You cannot delegate permission '" + p.getCode()
                             + "' — it is above your delegation authority (tier " + p.getTier() + ")");
@@ -205,7 +205,7 @@ public class AppRoleService {
             // Tier enforcement: requester can only delegate NEW permissions within their tier authority.
             // Tier 1 → level 1 only; Tier 2 & 3 → level ≤ 2; Tier 4 → anyone.
             for (Permission p : addedPermissions) {
-                if (!Permission.tierAllowsLevel(p.getTier(), requesterLevel)) {
+                if (!Permission.tierAllowsDelegate(p.getTier(), requesterLevel)) {
                     throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                         "You cannot delegate permission '" + p.getCode()
                             + "' — it is above your delegation authority (tier " + p.getTier() + ")");

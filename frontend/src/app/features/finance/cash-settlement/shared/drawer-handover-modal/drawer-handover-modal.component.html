@@ -1,0 +1,56 @@
+<div class="cs-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cs-handover-title" (click)="closed.emit()">
+  <div class="cs-modal" (click)="$event.stopPropagation()">
+    <div class="cs-modal__hdr">
+      <h3 id="cs-handover-title">Mid-Shift Drawer Handover</h3>
+      <button type="button" class="cs-btn cs-btn--ghost cs-btn--sm" aria-label="Close" (click)="closed.emit()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <div class="cs-modal__body">
+      <div class="cs-banner cs-banner--info cs-mb-md">
+        <mat-icon>swap_horiz</mat-icon>
+        <div>
+          <strong>Transfer 100% of Unsettled Custody ({{ status().unsettledReceiptCount }} Receipts · {{ status().totalUnsettledAmount | inr }})</strong>
+          <p>Custody transfers only after the receiving Cashier or College Admin physically counts and clicks <strong>Accept Drawer</strong>.</p>
+        </div>
+      </div>
+
+      <div class="cs-form-grid">
+        <div class="cs-field">
+          <label>Handover To (Cashier / College Admin) *</label>
+          <select [(ngModel)]="toUserId">
+            <option [ngValue]="null">Select receiver…</option>
+            @for (u of eligibleReceivers(); track u.userId) {
+              <option [ngValue]="u.userId">{{ u.fullName }} ({{ u.roleName }})</option>
+            }
+          </select>
+        </div>
+        <div class="cs-field">
+          <label>Reason for Handover *</label>
+          <input type="text" [(ngModel)]="handoverReason" placeholder="e.g. Leaving early for bank/official work" />
+        </div>
+      </div>
+
+      @if (status().unsettledCashAmount > 0) {
+        <div class="cs-denom-wrap">
+          <app-cash-denomination
+            [expectedAmount]="status().unsettledCashAmount"
+            (validChange)="denomValid.set($event)"
+            (countsChange)="denomCounts = $event" />
+        </div>
+      }
+    </div>
+
+    <div class="cs-modal__ftr">
+      <button type="button" class="cs-btn cs-btn--secondary" (click)="closed.emit()">Cancel</button>
+      <button
+        type="button"
+        class="cs-btn cs-btn--primary"
+        [disabled]="busy() || !toUserId || (status().unsettledCashAmount > 0 && !denomValid())"
+        (click)="submit()">
+        <mat-icon>send</mat-icon> Send Drawer Handover for Acceptance
+      </button>
+    </div>
+  </div>
+</div>

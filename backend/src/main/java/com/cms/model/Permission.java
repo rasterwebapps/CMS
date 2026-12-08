@@ -139,16 +139,46 @@ public class Permission {
     }
 
     /**
-     * Whether a role at the given hierarchy level is allowed to hold (or delegate) a
-     * permission of the given tier. Tier 1 = DEV_ADMIN only, 2 & 3 = level ≤ 2
-     * (Support+), 4 = anyone. Shared by delegation-picker filtering, role-permission
-     * save validation, and the tier-change auto-revoke sweep — keep these in sync.
+     * Whether a role at the given hierarchy level is allowed to <em>hold</em> a permission of
+     * the given tier (used by tier-change impact previews and auto-revocation).
+     * <ul>
+     *   <li>Tier 1 (Dev Only): DEV_ADMIN only (level ≤ 1)</li>
+     *   <li>Tier 2 (Support+): DEV_ADMIN &amp; SUPPORT_ADMIN only (level ≤ 2)</li>
+     *   <li>Tier 3 (Hold Only): any role may hold it when granted by Support+, so changing
+     *       a permission to Tier 3 does not auto-revoke it from College Admin / senior roles</li>
+     *   <li>Tier 4 (Open): any role</li>
+     * </ul>
      */
-    public static boolean tierAllowsLevel(int tier, int hierarchyLevel) {
+    public static boolean tierAllowsHold(int tier, int hierarchyLevel) {
+        return switch (tier) {
+            case 1 -> hierarchyLevel <= 1;
+            case 2 -> hierarchyLevel <= 2;
+            default -> true;
+        };
+    }
+
+    /**
+     * Whether a requester at the given hierarchy level is allowed to <em>delegate/assign</em>
+     * a permission of the given tier to another role (used by {@code /permissions/delegatable}
+     * and {@code AppRoleService}).
+     * <ul>
+     *   <li>Tier 1: DEV_ADMIN only (level ≤ 1)</li>
+     *   <li>Tier 2 &amp; 3: Support+ only (level ≤ 2)</li>
+     *   <li>Tier 4: any role that holds it</li>
+     * </ul>
+     */
+    public static boolean tierAllowsDelegate(int tier, int hierarchyLevel) {
         return switch (tier) {
             case 1 -> hierarchyLevel <= 1;
             case 2, 3 -> hierarchyLevel <= 2;
             default -> true;
         };
+    }
+
+    /**
+     * Backwards-compatible alias for {@link #tierAllowsDelegate(int, int)}.
+     */
+    public static boolean tierAllowsLevel(int tier, int hierarchyLevel) {
+        return tierAllowsDelegate(tier, hierarchyLevel);
     }
 }

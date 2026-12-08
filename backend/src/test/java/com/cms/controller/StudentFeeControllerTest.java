@@ -253,6 +253,33 @@ class StudentFeeControllerTest {
     }
 
     @Test
+    void shouldCollectPenaltyAndReturnCreatedReceipt() throws Exception {
+        com.cms.dto.CollectPenaltyResponse response = new com.cms.dto.CollectPenaltyResponse(
+            "RCP-2026-00101", 42L, 1L, "John Doe", "CS2024001", "Year 1 - First Semester",
+            new BigDecimal("400.00"), LocalDate.of(2026, 12, 4), PaymentMode.CASH,
+            null, "Paid in cash", "LATE_FEE", "Accounts Admin", java.time.Instant.now(),
+            new PenaltyResponse(1L, "John Doe", "CS2024001", BigDecimal.ZERO, List.of())
+        );
+
+        when(penaltyCalculationService.collectPenalty(eq(42L), any(com.cms.dto.CollectPenaltyRequest.class)))
+            .thenReturn(response);
+
+        String body = """
+            {"paymentDate":"2026-12-04","paymentMode":"CASH","remarks":"Paid in cash"}
+            """;
+
+        mockMvc.perform(post("/student-fees/penalties/42/collect")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.receiptNumber").value("RCP-2026-00101"))
+            .andExpect(jsonPath("$.feeCategory").value("LATE_FEE"))
+            .andExpect(jsonPath("$.amountPaid").value(400.00));
+
+        verify(penaltyCalculationService).collectPenalty(eq(42L), any(com.cms.dto.CollectPenaltyRequest.class));
+    }
+
+    @Test
     void shouldSearchFeeExplorerWithSearchParam() throws Exception {
         FeeExplorerResponse response = createFeeExplorerResponse();
 
@@ -312,21 +339,22 @@ class StudentFeeControllerTest {
             new PageImpl<>(List.of(summary), PageRequest.of(0, 25), 1);
 
         when(feeExplorerService.searchPageable(
-            isNull(), eq("B.Tech Computer Science"), eq("2024-2025"), eq(2), eq("FINALIZED"), any(Pageable.class)))
+            isNull(), eq("B.Tech Computer Science"), eq("2024-2025"), eq(2), eq("FINALIZED"), eq("GRADUATED"), any(Pageable.class)))
             .thenReturn(page);
 
         mockMvc.perform(get("/student-fees/explorer")
                 .param("program", "B.Tech Computer Science")
                 .param("academicYear", "2024-2025")
                 .param("yearOfStudy", "2")
-                .param("allocationStatus", "FINALIZED"))
+                .param("allocationStatus", "FINALIZED")
+                .param("studentStatus", "GRADUATED"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content.length()").value(1))
             .andExpect(jsonPath("$.totalElements").value(1))
             .andExpect(jsonPath("$.content[0].studentId").value(1));
 
         verify(feeExplorerService).searchPageable(
-            isNull(), eq("B.Tech Computer Science"), eq("2024-2025"), eq(2), eq("FINALIZED"), any(Pageable.class));
+            isNull(), eq("B.Tech Computer Science"), eq("2024-2025"), eq(2), eq("FINALIZED"), eq("GRADUATED"), any(Pageable.class));
     }
 
     @Test
@@ -337,7 +365,7 @@ class StudentFeeControllerTest {
             List.of(1, 2, 3, 4)
         );
 
-        when(feeExplorerService.getFilterOptions()).thenReturn(options);
+        when(feeExplorerService.getFilterOptions(isNull())).thenReturn(options);
 
         mockMvc.perform(get("/student-fees/explorer/filter-options"))
             .andExpect(status().isOk())
@@ -346,7 +374,7 @@ class StudentFeeControllerTest {
             .andExpect(jsonPath("$.yearsOfStudy.length()").value(4))
             .andExpect(jsonPath("$.academicYears[1]").value("2024-2025"));
 
-        verify(feeExplorerService).getFilterOptions();
+        verify(feeExplorerService).getFilterOptions(isNull());
     }
 
     @Test

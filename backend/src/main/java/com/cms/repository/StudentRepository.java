@@ -81,6 +81,28 @@ public interface StudentRepository extends JpaRepository<Student, Long>, JpaSpec
     @Query("SELECT s.status, COUNT(s) FROM Student s GROUP BY s.status")
     List<Object[]> countByStatusGrouped();
 
+    @Query("SELECT DISTINCT COALESCE(c.name, p.name) FROM Student s " +
+           "LEFT JOIN s.course c LEFT JOIN s.program p " +
+           "WHERE COALESCE(c.name, p.name) IS NOT NULL")
+    List<String> findDistinctEffectiveProgramNames();
+
+    @Query("SELECT DISTINCT COALESCE(c.name, p.name) FROM Student s " +
+           "LEFT JOIN s.course c LEFT JOIN s.program p " +
+           "WHERE s.status IN :statuses AND COALESCE(c.name, p.name) IS NOT NULL")
+    List<String> findDistinctEffectiveProgramNamesByStatusIn(@Param("statuses") Collection<StudentStatus> statuses);
+
+    @Query("SELECT DISTINCT s.semester FROM Student s WHERE s.semester IS NOT NULL")
+    List<Integer> findDistinctYearsOfStudy();
+
+    @Query("SELECT DISTINCT s.semester FROM Student s WHERE s.status IN :statuses AND s.semester IS NOT NULL")
+    List<Integer> findDistinctYearsOfStudyByStatusIn(@Param("statuses") Collection<StudentStatus> statuses);
+
+    @Query("SELECT DISTINCT ay.name FROM Student s JOIN s.cohort co JOIN co.admissionAcademicYear ay WHERE ay.name IS NOT NULL")
+    List<String> findDistinctCohortAcademicYears();
+
+    @Query("SELECT DISTINCT ay.name FROM Student s JOIN s.cohort co JOIN co.admissionAcademicYear ay WHERE s.status IN :statuses AND ay.name IS NOT NULL")
+    List<String> findDistinctCohortAcademicYearsByStatusIn(@Param("statuses") Collection<StudentStatus> statuses);
+
     @Query(value = "SELECT EXTRACT(YEAR FROM admission_date)::int, EXTRACT(MONTH FROM admission_date)::int, COUNT(*) FROM students WHERE admission_date BETWEEN :from AND :to GROUP BY 1, 2", nativeQuery = true)
     List<Object[]> countAdmissionsByYearMonth(@Param("from") LocalDate from, @Param("to") LocalDate to);
 }

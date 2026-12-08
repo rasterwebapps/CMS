@@ -6,7 +6,9 @@
       <div class="rcp-header-left">
         <div class="rcp-success-dot"></div>
         <div>
-          <div class="rcp-header-title">Payment Successful</div>
+          <div class="rcp-header-title">
+            {{ r.instrumentStatus === 'BOUNCED' ? 'Cheque Bounced — Reversed' : 'Payment Successful' }}
+          </div>
           <div class="rcp-header-sub">Receipt No: <strong>{{ r.receiptNumber }}</strong></div>
         </div>
       </div>
@@ -32,6 +34,15 @@
         <div class="rcp-amount-label">Amount Paid</div>
         <div class="rcp-amount-value">{{ r.amountPaid | inr }}</div>
         <div class="rcp-amount-words">{{ buildAmountWords(r.amountPaid) }}</div>
+        @if (r.instrumentStatus === 'PENDING_CLEARANCE') {
+          <div style="margin-top: 8px;">
+            <span class="cms-badge cms-badge--soft-amber">Pending Clearance / Subject to Realization</span>
+          </div>
+        } @else if (r.instrumentStatus === 'BOUNCED') {
+          <div style="margin-top: 8px;">
+            <span class="cms-badge cms-badge--soft-red">Cheque Bounced / Payment Reversed</span>
+          </div>
+        }
       </div>
 
       <div class="rcp-details">

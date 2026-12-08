@@ -80,6 +80,13 @@
     </div>
 
     <cms-infinite-select
+      label="Active & On Leave" ariaLabel="Filter by student status" searchPlaceholder="Search student status…"
+      [fetchPage]="studentStatusFetchPage"
+      [selectedValue]="filterStudentStatus() === 'ACTIVE_AND_ON_LEAVE' ? null : filterStudentStatus()"
+      (selectedValueChange)="onStudentStatusChange($event)"
+    />
+
+    <cms-infinite-select
       label="All Programs" ariaLabel="Filter by program" searchPlaceholder="Search programs…"
       [fetchPage]="programFetchPage"
       [selectedValue]="filterProgram() === 'ALL' ? null : filterProgram()" (selectedValueChange)="onProgramChange($event)"
@@ -157,7 +164,17 @@
             <td mat-cell *matCellDef="let row">
               <div class="student-cell">
                 <span class="avatar">{{ computeInitials(row.studentName) }}</span>
-                <span class="cell-name">{{ row.studentName }}</span>
+                <div class="student-info">
+                  <div class="student-name-row">
+                    <span class="cell-name">{{ row.studentName }}</span>
+                    @if (row.studentStatus && row.studentStatus !== 'ACTIVE') {
+                      <cms-status-badge [status]="row.studentStatus" class="student-status-pill" />
+                    }
+                  </div>
+                  @if (row.admissionCategory) {
+                    <span class="cell-sub">{{ formatAdmissionCategory(row.admissionCategory) }}</span>
+                  }
+                </div>
               </div>
             </td>
           </ng-container>
@@ -166,7 +183,12 @@
           <ng-container matColumnDef="programName" [sticky]="colState.isSticky('programName')">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Program</th>
             <td mat-cell *matCellDef="let row">
-              <span class="cell-text">{{ row.programName || '—' }}</span>
+              <div class="program-info">
+                <span class="cell-text">{{ row.programName || '—' }}</span>
+                @if (formatAcademicMeta(row); as academicMeta) {
+                  <span class="cell-sub">{{ academicMeta }}</span>
+                }
+              </div>
             </td>
           </ng-container>
 
@@ -196,6 +218,9 @@
                 <span class="cell-mono cell-mono--red">{{ row.totalPending | inr:false:false }}</span>
               } @else {
                 <span class="cell-muted">—</span>
+              }
+              @if ((row.pendingClearanceAmount ?? 0) > 0) {
+                <div class="fe-clearance-sub">{{ row.pendingClearanceAmount | inr:false:false }} in clearance</div>
               }
             </td>
           </ng-container>
@@ -239,10 +264,10 @@
             <td class="mat-cell" [attr.colspan]="displayedColumns().length" style="padding:0;border:none;">
               <cms-empty-state
                 icon="payments"
-                [title]="searchValue() ? 'No students match your search' : 'No fee allocations yet'"
-                [subtitle]="searchValue() ? 'Try adjusting the search term.' : 'Fee allocations will appear here once finalized.'"
-                [actionLabel]="searchValue() ? 'Clear Search' : ''"
-                (actionClick)="clearFilter()"
+                [title]="hasActiveFilters() ? 'No students match your filters' : 'No fee allocations yet'"
+                [subtitle]="hasActiveFilters() ? 'Try adjusting the search term or filters.' : 'Fee allocations will appear here once finalized.'"
+                [actionLabel]="hasActiveFilters() ? 'Clear Filters' : ''"
+                (actionClick)="clearAllFilters()"
               />
             </td>
           </tr>

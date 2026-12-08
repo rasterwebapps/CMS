@@ -249,7 +249,7 @@
               <div class="rfl-form-actions">
                 <button type="button" class="btn-cancel" (click)="backToView()" [disabled]="approving()">Back</button>
                 <button type="submit" class="btn-primary btn-primary--approve"
-                        [disabled]="approving() || (isApprovalCashMode() && !denominationValid())">
+                        [disabled]="approving() || !!getApprovalBlockReason(selectedRefund())">
                   @if (approving()) { <span class="btn-spinner"></span> Approving… }
                   @else { Confirm Approve }
                 </button>
@@ -290,9 +290,16 @@
 
         <!-- PENDING / PAYMENT_FAILED action buttons -->
         @if ((selectedRefund()!.status === 'PENDING' || selectedRefund()!.status === 'PAYMENT_FAILED') && panelMode() === 'view') {
+          @if (getApprovalBlockReason(selectedRefund()); as blockMsg) {
+            <div class="rfl-detail-block rfl-detail-block--transmitted" style="margin-bottom: 12px;">
+              <div class="rfl-block-title">Approval Locked — Settlement / Clearance Pending</div>
+              <p style="margin: 4px 0 0 0; font-size: 0.85rem;">{{ blockMsg }}</p>
+            </div>
+          }
           <div class="rfl-panel__pending-actions">
             @if (oneBookEnabled()) {
-              <button class="btn-primary btn-primary--approve" (click)="approveViaOneBook()" [disabled]="submittingOneBook()">
+              <button class="btn-primary btn-primary--approve" (click)="approveViaOneBook()"
+                      [disabled]="submittingOneBook() || !!getApprovalBlockReason(selectedRefund())">
                 @if (submittingOneBook()) { <span class="btn-spinner"></span> Sending… }
                 @else if (selectedRefund()!.status === 'PAYMENT_FAILED') {
                   <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24"
@@ -312,7 +319,8 @@
                 }
               </button>
             } @else if (selectedRefund()!.status === 'PENDING') {
-              <button class="btn-primary btn-primary--approve" (click)="startApprove()">
+              <button class="btn-primary btn-primary--approve" (click)="startApprove()"
+                      [disabled]="!!getApprovalBlockReason(selectedRefund())">
                 <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24"
                      fill="none" stroke="currentColor" stroke-width="2.5"
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -323,7 +331,8 @@
             }
 
             @if (oneBookEnabled() && oneBookAllowCash() && selectedRefund()!.status === 'PENDING') {
-              <button class="btn-secondary" (click)="startApprove()" [disabled]="submittingOneBook()">
+              <button class="btn-secondary" (click)="startApprove()"
+                      [disabled]="submittingOneBook() || !!getApprovalBlockReason(selectedRefund())">
                 <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24"
                      fill="none" stroke="currentColor" stroke-width="2.5"
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

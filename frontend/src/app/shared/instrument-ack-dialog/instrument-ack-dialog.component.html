@@ -1,0 +1,88 @@
+@if (slip(); as s) {
+  <div class="ack-backdrop" (click)="close()" role="presentation">
+    <div
+      class="ack-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ack-dialog-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="ack-header">
+        <div class="ack-title-group">
+          <span class="ack-eyebrow">Provisional Acknowledgment Slip</span>
+          <h2 id="ack-dialog-title" class="ack-title">
+            Instrument Received &mdash; <em>Pending Clearance</em>
+          </h2>
+        </div>
+        <button type="button" class="ack-close-btn" (click)="close()" aria-label="Close dialog">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="ack-notice" role="status">
+        <span class="material-symbols-outlined">info</span>
+        <div>
+          <strong>Not an Official Fee Receipt.</strong>
+          Student fees remain unpaid until the bank clears this {{ modeLabel }}.
+          An official sequential receipt (<code>RCP-YYYY-NNNNN</code>) will be generated automatically upon bank realization.
+        </div>
+      </div>
+
+      <div class="ack-hero">
+        <div class="ack-hero-left">
+          <span class="ack-label">Acknowledgment No.</span>
+          <span class="ack-code">{{ s.acknowledgmentNumber }}</span>
+        </div>
+        <div class="ack-hero-right">
+          <span class="ack-label">Instrument Amount</span>
+          <span class="ack-amount">{{ s.amount | inr }}</span>
+        </div>
+      </div>
+
+      <div class="ack-grid">
+        <div class="ack-row">
+          <span class="ack-key">Student</span>
+          <span class="ack-val">{{ s.studentName }}@if (s.rollNumber) { ({{ s.rollNumber }}) }</span>
+        </div>
+        <div class="ack-row">
+          <span class="ack-key">Instrument</span>
+          <span class="ack-val">{{ modeLabel }} <code class="mono">#{{ s.instrumentNumber }}</code></span>
+        </div>
+        <div class="ack-row">
+          <span class="ack-key">Issuing Bank</span>
+          <span class="ack-val">{{ s.bankName }}@if (s.branchName) { &middot; {{ s.branchName }} }</span>
+        </div>
+        <div class="ack-row">
+          <span class="ack-key">Instrument Date</span>
+          <span class="ack-val">{{ s.instrumentDate | appDate }}</span>
+        </div>
+        <div class="ack-row">
+          <span class="ack-key">Drawer Name</span>
+          <span class="ack-val">{{ s.drawerName }}</span>
+        </div>
+        <div class="ack-row">
+          <span class="ack-key">Submitted On</span>
+          <span class="ack-val">{{ s.submittedDate | appDate }}</span>
+        </div>
+        @if (s.collectedBy) {
+          <div class="ack-row">
+            <span class="ack-key">Received By</span>
+            <span class="ack-val">{{ s.collectedBy }}</span>
+          </div>
+        }
+      </div>
+
+      <div class="ack-actions">
+        <button type="button" class="btn-secondary" (click)="download()">
+          <span class="material-symbols-outlined">download</span>
+          Download PDF
+        </button>
+        <button type="button" class="btn-primary" (click)="print()">
+          <span class="material-symbols-outlined">print</span>
+          Print Ack Slip
+        </button>
+        <button type="button" class="btn-ghost" (click)="close()">Done</button>
+      </div>
+    </div>
+  </div>
+}

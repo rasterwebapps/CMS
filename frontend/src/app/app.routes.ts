@@ -1600,7 +1600,7 @@ export const routes: Routes = [
   },
   {
     path: 'commission-explorer',
-    canActivate: withPermission('COMMISSION_VIEW', 'COMMISSION_MANAGE'),
+    canActivate: withPermission('COMMISSION_VIEW', 'COMMISSION_MANAGE', 'COMMISSION_SETTLE'),
     loadComponent: () =>
       import('./features/commission-explorer/commission-explorer-list/commission-explorer-list.component').then(
         (m) => m.CommissionExplorerListComponent
@@ -1612,6 +1612,46 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/finance/fee-refund-list/fee-refund-list.component').then(
         (m) => m.FeeRefundListComponent
+      ),
+  },
+  {
+    path: 'finance/instruments',
+    canActivate: withPermission(
+      'CASH_SETTLEMENT_VIEW',
+      'CASH_SETTLEMENT_CREATE',
+      'CASH_SETTLEMENT_ACKNOWLEDGE',
+      'CASH_SETTLEMENT_BANK_DEPOSIT',
+      'CASH_SETTLEMENT_OVERRIDE'
+    ),
+    loadComponent: () =>
+      import('./features/finance/instruments/instrument-register/instrument-register.component').then(
+        (m) => m.InstrumentRegisterComponent
+      ),
+  },
+  {
+    path: 'misc-collections',
+    canActivate: withPermission(
+      'MISC_COLLECTION_VIEW',
+      'MISC_COLLECTION_CREATE',
+      'MISC_COLLECTION_VOID'
+    ),
+    loadComponent: () =>
+      import('./features/finance/misc-collections/misc-collection-list/misc-collection-list.component').then(
+        (m) => m.MiscCollectionListComponent
+      ),
+  },
+  {
+    path: 'cash-settlements',
+    canActivate: withPermission(
+      'CASH_SETTLEMENT_VIEW',
+      'CASH_SETTLEMENT_CREATE',
+      'CASH_SETTLEMENT_ACKNOWLEDGE',
+      'CASH_SETTLEMENT_BANK_DEPOSIT',
+      'CASH_SETTLEMENT_OVERRIDE'
+    ),
+    loadChildren: () =>
+      import('./features/finance/cash-settlement/cash-settlement.routes').then(
+        (m) => m.CASH_SETTLEMENT_ROUTES
       ),
   },
   {

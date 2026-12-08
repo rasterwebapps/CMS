@@ -1,5 +1,6 @@
 package com.cms.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,4 +39,18 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     /** Active-and-inactive user count for a role — used for tier-change impact preview. */
     long countByAppRoleId(Long roleId);
+
+    /** Returns active users (excluding the caller) whose role grants at least one of the given permissions. */
+    @Query("SELECT DISTINCT u FROM AppUser u JOIN FETCH u.appRole r JOIN r.permissions p " +
+           "WHERE u.isActive = true AND u.id <> :excludeUserId AND p.code IN :permissionCodes " +
+           "ORDER BY u.fullName ASC")
+    List<AppUser> findActiveUsersWithAnyPermission(
+        @Param("excludeUserId") Long excludeUserId,
+        @Param("permissionCodes") Collection<String> permissionCodes);
+
+    @Query("SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END FROM AppUser u " +
+           "JOIN u.appRole r JOIN r.permissions p WHERE u.id = :userId AND p.code IN :permissionCodes")
+    boolean userHasAnyPermission(
+        @Param("userId") Long userId,
+        @Param("permissionCodes") Collection<String> permissionCodes);
 }

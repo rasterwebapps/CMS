@@ -2,6 +2,7 @@ package com.cms.service;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -10,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +29,8 @@ import com.cms.model.EnquiryCreditApplication;
 import com.cms.model.EnquiryPayment;
 import com.cms.model.FeeInstallment;
 import com.cms.model.FeeRefund;
+import com.cms.model.PaymentInstrument;
+import com.cms.model.PaymentReceipt;
 import com.cms.model.SemesterFee;
 import com.cms.model.Student;
 import com.cms.model.StudentFeeAllocation;
@@ -63,6 +67,26 @@ public class PaymentCollectionService {
     private final PaymentReceiptRepository paymentReceiptRepository;
     private final CurrentUserResolver currentUserResolver;
 
+    @Autowired(required = false)
+    private CashSettlementService cashSettlementService;
+
+    @Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    private PaymentInstrumentService paymentInstrumentService;
+
+    @Autowired(required = false)
+    private com.cms.repository.PenaltyRepository penaltyRepository;
+
+    public void setPaymentInstrumentService(PaymentInstrumentService paymentInstrumentService) {
+        this.paymentInstrumentService = paymentInstrumentService;
+    }
+
+    public static boolean isDeferredInstrumentMode(PaymentMode mode) {
+        return mode == PaymentMode.CHEQUE || mode == PaymentMode.DEMAND_DRAFT;
+    }
+
+    public record RealizedInstrumentResult(PaymentReceipt receipt, CollectPaymentResponse response) {}
+
     public PaymentCollectionService(StudentFeeAllocationRepository allocationRepository,
                                      SemesterFeeRepository semesterFeeRepository,
                                      FeeInstallmentRepository installmentRepository,
@@ -95,6 +119,10 @@ public class PaymentCollectionService {
 
     @Transactional
     public CollectPaymentResponse collectPayment(Long studentId, CollectPaymentRequest request) {
+        validateInstrumentMetadata(request);
+        Long activeOverrideId = cashSettlementService != null
+            ? cashSettlementService.assertEligibleToCollectAndGetOverrideId() : null;
+
         Student student = studentRepository.findById(studentId)
             .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + studentId));
 
@@ -128,6 +156,17 @@ public class PaymentCollectionService {
         if (collectibleOutstanding.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalStateException("No fees are currently due for collection for student: " + student.getRollNumber());
         }
+
+        // Deferred Realization (Track C): live Cheque/DD submissions issue ACK-YYYY-NNNNN only
+        // and do NOT post FeeInstallment rows or generate RCP-YYYY-NNNNN until bank clearance.
+        boolean isLegacyImport = request.receiptNumber() != null && !request.receiptNumber().isBlank();
+        if (isDeferredInstrumentMode(request.paymentMode()) && !isLegacyImport && paymentInstrumentService != null) {
+            BigDecimal totalOutstanding = calculateTotalOutstanding(
+                semesterFees, cascadedPaid, remainingEnquiryCredit, sourceEnquiry);
+            return paymentInstrumentService.recordSubmission(
+                student, allocation, request, false, activeOverrideId, collectibleOutstanding, totalOutstanding);
+        }
+
         if (request.amount().compareTo(collectibleOutstanding) > 0) {
             throw new IllegalStateException(
                 "Payment amount (" + request.amount() + ") exceeds the amount currently due: " + collectibleOutstanding
@@ -137,8 +176,8 @@ public class PaymentCollectionService {
         BigDecimal remaining = request.amount();
         List<String> allocationDetails = new ArrayList<>();
         List<SemesterPaymentDetail> installmentBreakdown = new ArrayList<>();
-        // Use caller-supplied receipt number (import migration) or auto-generate using the payment date's year
-        String receiptNumber = (request.receiptNumber() != null && !request.receiptNumber().isBlank())
+        // Use caller-supplied receipt number (import migration) or auto-generate using the payment date's period
+        String receiptNumber = isLegacyImport
             ? request.receiptNumber()
             : unifiedReceiptService.generateReceiptNumber(request.paymentDate().getYear());
 
@@ -217,6 +256,7 @@ public class PaymentCollectionService {
 
         String feeCategory = allocation.isHasHostelFee() ? "TUITION_AND_HOSTEL" : "TUITION_ONLY";
         String collectedBy = currentUserResolver.resolveFullName();
+        Long collectedByUserId = currentUserResolver.resolveCurrentUserId();
 
         // Persist to the unified receipts table
         unifiedReceiptService.saveStudentReceipt(
@@ -227,7 +267,10 @@ public class PaymentCollectionService {
             amountActuallyPaid,
             request.paymentDate(), request.paymentMode().name(),
             request.transactionReference(), request.remarks(),
-            installmentsCovered, collectedBy, feeCategory);
+            installmentsCovered, collectedBy, feeCategory,
+            collectedByUserId, activeOverrideId,
+            request.instrumentBankName(), request.instrumentBranch(),
+            request.instrumentDate(), request.drawerName());
 
         return new CollectPaymentResponse(
             receiptNumber, student.getId(), student.getFullName(), student.getRollNumber(),
@@ -249,6 +292,10 @@ public class PaymentCollectionService {
      */
     @Transactional
     public CollectPaymentResponse collectAdvancePayment(Long studentId, CollectPaymentRequest request) {
+        validateInstrumentMetadata(request);
+        Long activeOverrideId = cashSettlementService != null
+            ? cashSettlementService.assertEligibleToCollectAndGetOverrideId() : null;
+
         Student student = studentRepository.findById(studentId)
             .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + studentId));
 
@@ -295,10 +342,17 @@ public class PaymentCollectionService {
             }
         }
 
+        // Deferred Realization (Track C): live Cheque/DD advance submissions issue ACK-YYYY-NNNNN only
+        boolean isLegacyImport = request.receiptNumber() != null && !request.receiptNumber().isBlank();
+        if (isDeferredInstrumentMode(request.paymentMode()) && !isLegacyImport && paymentInstrumentService != null) {
+            return paymentInstrumentService.recordSubmission(
+                student, allocation, request, true, activeOverrideId, totalOutstanding, totalOutstanding);
+        }
+
         BigDecimal remaining = request.amount();
         List<String> allocationDetails = new ArrayList<>();
         List<SemesterPaymentDetail> installmentBreakdown = new ArrayList<>();
-        String receiptNumber = (request.receiptNumber() != null && !request.receiptNumber().isBlank())
+        String receiptNumber = isLegacyImport
             ? request.receiptNumber()
             : unifiedReceiptService.generateReceiptNumber(request.paymentDate().getYear());
 
@@ -361,6 +415,7 @@ public class PaymentCollectionService {
 
         String feeCategory = allocation.isHasHostelFee() ? "TUITION_AND_HOSTEL" : "TUITION_ONLY";
         String collectedBy = currentUserResolver.resolveFullName();
+        Long collectedByUserId = currentUserResolver.resolveCurrentUserId();
 
         unifiedReceiptService.saveStudentReceipt(
             receiptNumber,
@@ -370,7 +425,10 @@ public class PaymentCollectionService {
             receiptAmount,
             request.paymentDate(), request.paymentMode().name(),
             request.transactionReference(), request.remarks(),
-            installmentsCovered, collectedBy, feeCategory);
+            installmentsCovered, collectedBy, feeCategory,
+            collectedByUserId, activeOverrideId,
+            request.instrumentBankName(), request.instrumentBranch(),
+            request.instrumentDate(), request.drawerName());
 
         if (excessRequested && remaining.compareTo(BigDecimal.ZERO) > 0) {
             feeRefundService.createAutoExcessRefund(student, receiptNumber, remaining);
@@ -387,6 +445,193 @@ public class PaymentCollectionService {
             remaining.max(BigDecimal.ZERO),
             collectedBy
         );
+    }
+
+    /**
+     * Atomically realizes a cleared Cheque/DD instrument onto the student's fee ledger
+     * and generates the official sequential RCP-YYYY-NNNNN receipt using Bank Value Date.
+     * If concurrent payments reduced outstanding below the instrument amount, any surplus
+     * is automatically carved out into an AUTO_EXCESS FeeRefund so clearance never fails.
+     */
+    @Transactional
+    public RealizedInstrumentResult realizeClearedInstrument(PaymentInstrument instrument, LocalDate bankValueDate) {
+        Student student = studentRepository.findById(instrument.getStudentId())
+            .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + instrument.getStudentId()));
+
+        StudentFeeAllocation allocation = allocationRepository.findByStudentIdForUpdate(student.getId())
+            .orElseThrow(() -> new ResourceNotFoundException(
+                "Fee allocation not found for student: " + student.getRollNumber()));
+
+        if (allocation.getStatus() != FeeAllocationStatus.FINALIZED) {
+            throw new IllegalStateException(
+                "Fee allocation is not finalized for student: " + student.getRollNumber());
+        }
+
+        List<SemesterFee> semesterFees = semesterFeeRepository
+            .findByAllocationIdOrderByYearNumberAscSemesterSequenceAsc(allocation.getId());
+        int joiningStartYear = termInstanceService.resolveJoiningStartYear(student);
+
+        Optional<Enquiry> sourceEnquiry = enquiryRepository.findByConvertedStudentId(student.getId());
+        BigDecimal totalEnquiryCredit = sourceEnquiry
+            .map(e -> enquiryPaymentRepository.sumAmountPaidByEnquiryId(e.getId()))
+            .orElse(BigDecimal.ZERO);
+        BigDecimal alreadyAppliedCredit = sourceEnquiry
+            .map(e -> creditApplicationRepository.sumAmountAppliedByEnquiryId(e.getId()))
+            .orElse(BigDecimal.ZERO);
+        BigDecimal remainingEnquiryCredit = totalEnquiryCredit.subtract(alreadyAppliedCredit).max(BigDecimal.ZERO);
+        Map<Long, BigDecimal> cascadedPaid = FeeCascadeUtil.cascadePaid(
+            semesterFees, installmentRepository::sumAmountPaidBySemesterFeeId);
+
+        String receiptNumber = unifiedReceiptService.generateReceiptNumber(bankValueDate);
+        PaymentMode mode = PaymentMode.valueOf(instrument.getInstrumentType());
+        boolean isAdvance = "ADVANCE".equalsIgnoreCase(instrument.getCollectionType());
+
+        String creditSourceReceipts = sourceEnquiry
+            .map(e -> enquiryPaymentRepository.findByEnquiryIdOrderByPaymentDateDesc(e.getId())
+                .stream()
+                .sorted(Comparator.comparing(EnquiryPayment::getPaymentDate))
+                .map(EnquiryPayment::getReceiptNumber)
+                .collect(Collectors.joining(", ")))
+            .orElse(receiptNumber);
+
+        BigDecimal remaining = instrument.getAmount();
+        List<String> allocationDetails = new ArrayList<>();
+        List<SemesterPaymentDetail> installmentBreakdown = new ArrayList<>();
+
+        for (SemesterFee sf : semesterFees) {
+            if (remaining.compareTo(BigDecimal.ZERO) <= 0) break;
+            if (!isAdvance && !termInstanceService.isSemesterFeeCollectibleNow(
+                    joiningStartYear, sf.getYearNumber(), sf.getSemesterSequence())) {
+                BigDecimal skippedPaid = cascadedPaid.get(sf.getId());
+                BigDecimal skippedCredited = sourceEnquiry.isPresent()
+                    ? creditApplicationRepository.sumAmountAppliedByEnquiryIdAndSemesterFeeId(
+                        sourceEnquiry.get().getId(), sf.getId())
+                    : BigDecimal.ZERO;
+                if (sf.getAmount().subtract(skippedPaid).subtract(skippedCredited).compareTo(BigDecimal.ZERO) > 0) {
+                    break;
+                }
+                continue;
+            }
+
+            BigDecimal alreadyPaid = cascadedPaid.get(sf.getId());
+            BigDecimal alreadyCredited = sourceEnquiry.isPresent()
+                ? creditApplicationRepository.sumAmountAppliedByEnquiryIdAndSemesterFeeId(
+                    sourceEnquiry.get().getId(), sf.getId())
+                : BigDecimal.ZERO;
+            BigDecimal capacity = sf.getAmount().subtract(alreadyPaid).subtract(alreadyCredited).max(BigDecimal.ZERO);
+            BigDecimal creditForThis = remainingEnquiryCredit.min(capacity);
+            remainingEnquiryCredit = remainingEnquiryCredit.subtract(creditForThis);
+
+            if (creditForThis.compareTo(BigDecimal.ZERO) > 0 && sourceEnquiry.isPresent()) {
+                creditApplicationRepository.save(new EnquiryCreditApplication(
+                    sourceEnquiry.get(), student, sf, creditForThis, creditSourceReceipts, Instant.now()));
+            }
+
+            BigDecimal pendingForSemester = capacity.subtract(creditForThis).max(BigDecimal.ZERO);
+            if (pendingForSemester.compareTo(BigDecimal.ZERO) <= 0) continue;
+
+            BigDecimal payForThisSemester = remaining.min(pendingForSemester);
+            FeeInstallment installment = new FeeInstallment(
+                sf, student, payForThisSemester,
+                bankValueDate, mode, receiptNumber
+            );
+            installment.setTransactionReference(instrument.getInstrumentNumber());
+            installment.setRemarks(instrument.getRemarks());
+            installmentRepository.save(installment);
+
+            allocationDetails.add(sf.getSemesterLabel() + ": ₹" + payForThisSemester.toPlainString());
+            installmentBreakdown.add(new SemesterPaymentDetail(
+                sf.getSemesterLabel(), sf.getYearNumber(), sf.getSemesterSequence(), payForThisSemester
+            ));
+            remaining = remaining.subtract(payForThisSemester);
+        }
+
+        // Concurrent payment overflow safety net: if standard allocation left surplus, allocate to remaining future semesters
+        if (remaining.compareTo(BigDecimal.ZERO) > 0 && !isAdvance) {
+            Map<Long, BigDecimal> refreshedPaid = FeeCascadeUtil.cascadePaid(
+                semesterFees, installmentRepository::sumAmountPaidBySemesterFeeId);
+            for (SemesterFee sf : semesterFees) {
+                if (remaining.compareTo(BigDecimal.ZERO) <= 0) break;
+                BigDecimal alreadyPaid = refreshedPaid.get(sf.getId());
+                BigDecimal alreadyCredited = sourceEnquiry.isPresent()
+                    ? creditApplicationRepository.sumAmountAppliedByEnquiryIdAndSemesterFeeId(
+                        sourceEnquiry.get().getId(), sf.getId())
+                    : BigDecimal.ZERO;
+                BigDecimal pendingForSemester = sf.getAmount().subtract(alreadyPaid).subtract(alreadyCredited).max(BigDecimal.ZERO);
+                if (pendingForSemester.compareTo(BigDecimal.ZERO) <= 0) continue;
+
+                BigDecimal payForThisSemester = remaining.min(pendingForSemester);
+                FeeInstallment installment = new FeeInstallment(
+                    sf, student, payForThisSemester,
+                    bankValueDate, mode, receiptNumber
+                );
+                installment.setTransactionReference(instrument.getInstrumentNumber());
+                installment.setRemarks(instrument.getRemarks());
+                installmentRepository.save(installment);
+
+                allocationDetails.add(sf.getSemesterLabel() + ": ₹" + payForThisSemester.toPlainString());
+                installmentBreakdown.add(new SemesterPaymentDetail(
+                    sf.getSemesterLabel(), sf.getYearNumber(), sf.getSemesterSequence(), payForThisSemester
+                ));
+                remaining = remaining.subtract(payForThisSemester);
+            }
+        }
+
+        String installmentsCovered = installmentBreakdown.isEmpty()
+            ? "Excess / Overpayment (Auto-Refund)"
+            : installmentBreakdown.stream()
+                .map(SemesterPaymentDetail::installmentLabel)
+                .collect(Collectors.joining(", "));
+
+        String feeCategory = allocation.isHasHostelFee() ? "TUITION_AND_HOSTEL" : "TUITION_ONLY";
+        String collectedBy = instrument.getCollectedByName() != null
+            ? instrument.getCollectedByName() : currentUserResolver.resolveFullName();
+
+        PaymentReceipt savedReceipt = unifiedReceiptService.saveClearedInstrumentReceipt(
+            receiptNumber,
+            student.getId(), student.getFullName(), student.getRollNumber(), student.getAdmissionNumber(),
+            student.getCourse() != null ? student.getCourse().getName()
+                : student.getProgram() != null ? student.getProgram().getName() : null,
+            instrument.getAmount(),
+            bankValueDate,
+            instrument.getInstrumentType(),
+            instrument.getInstrumentNumber(),
+            instrument.getRemarks(),
+            installmentsCovered,
+            collectedBy,
+            feeCategory,
+            instrument.getCollectedByUserId(),
+            instrument.getIssuedUnderOverrideId(),
+            instrument.getBankName(),
+            instrument.getBranchName(),
+            instrument.getInstrumentDate(),
+            instrument.getDrawerName(),
+            instrument.getId(),
+            instrument.getSettlementBatchId()
+        );
+
+        // If any surplus remains (allowExcess or concurrent payment), create AUTO_EXCESS refund (immediately eligible!)
+        if (remaining.compareTo(BigDecimal.ZERO) > 0) {
+            feeRefundService.createAutoExcessRefund(student, receiptNumber, remaining);
+        }
+
+        CollectPaymentResponse response = new CollectPaymentResponse(
+            receiptNumber, student.getId(), student.getFullName(), student.getRollNumber(),
+            instrument.getAmount(), bankValueDate, mode,
+            instrument.getInstrumentNumber(), instrument.getRemarks(),
+            allocationDetails.isEmpty() ? "Overpayment routed to Auto-Excess Refund" : String.join("; ", allocationDetails),
+            installmentBreakdown,
+            feeCategory,
+            Instant.now(),
+            remaining.max(BigDecimal.ZERO),
+            collectedBy,
+            "RECEIPT",
+            instrument.getAcknowledgmentNumber(),
+            instrument.getId(),
+            "CLEARED"
+        );
+
+        return new RealizedInstrumentResult(savedReceipt, response);
     }
 
     /**
@@ -481,6 +726,51 @@ public class PaymentCollectionService {
      * from the collectible cap even though they still count toward the student's full balance
      * shown elsewhere (e.g. the Fee Explorer).
      */
+    /**
+     * Client Rule #3 & Decision #4: Enforce mandatory Student Cheque / Demand Draft instrument metadata
+     * on live collections (skipped only for legacy migration imports that supply a pre-assigned receiptNumber).
+     */
+    private void validateInstrumentMetadata(CollectPaymentRequest request) {
+        if (request == null || request.paymentMode() == null) {
+            return;
+        }
+        if (request.receiptNumber() != null && !request.receiptNumber().isBlank()) {
+            if (!permSecurityBean.has("FINANCE_LEGACY_BACKFILL_RUN")) {
+                throw new AccessDeniedException(
+                    "Supplying a custom receipt number is restricted to legacy backfill migrations.");
+            }
+            return;
+        }
+        if (request.paymentMode() == PaymentMode.CHEQUE || request.paymentMode() == PaymentMode.DEMAND_DRAFT) {
+            String ref = request.transactionReference() != null ? request.transactionReference().trim() : "";
+            if (ref.isEmpty()) {
+                throw new IllegalStateException(
+                    request.paymentMode() == PaymentMode.CHEQUE
+                        ? "6-digit Cheque number is required for Cheque payments."
+                        : "Demand Draft number is required for Demand Draft payments.");
+            }
+            if (request.paymentMode() == PaymentMode.CHEQUE && !ref.matches("^\\d{6}$")) {
+                throw new IllegalStateException("Cheque number must be a valid 6-digit number.");
+            }
+            if (request.instrumentBankName() == null || request.instrumentBankName().isBlank()) {
+                throw new IllegalStateException("Issuing Bank Name is required for Cheque / Demand Draft payments.");
+            }
+            if (request.instrumentDate() == null) {
+                throw new IllegalStateException("Instrument Date is required for Cheque / Demand Draft payments.");
+            }
+            if (request.drawerName() == null || request.drawerName().isBlank()) {
+                throw new IllegalStateException("Drawer / Account Holder Name is required for Cheque / Demand Draft payments.");
+            }
+            if (request.amount() != null && paymentReceiptRepository.existsActiveDuplicateInstrument(
+                    ref, request.instrumentBankName().trim(), request.amount())) {
+                throw new IllegalStateException(
+                    "Duplicate " + request.paymentMode().name() + " #" + ref + " (" + request.instrumentBankName().trim()
+                    + ", ₹" + request.amount().toPlainString() + ") is already recorded as active/cleared. "
+                    + "Verify the instrument number or wait for prior bounce reversal.");
+            }
+        }
+    }
+
     private BigDecimal calculateCollectibleOutstanding(List<SemesterFee> semesterFees,
                                                          Map<Long, BigDecimal> cascadedPaid,
                                                          BigDecimal netRemainingEnquiryCredit,
@@ -563,11 +853,22 @@ public class PaymentCollectionService {
             .collect(Collectors.toMap(com.cms.model.PaymentReceipt::getReceiptNumber, r -> r, (a, b) -> a));
 
         List<ReceiptResponse> receipts = installments.stream()
-            .map(fi -> {
-                com.cms.model.PaymentReceipt receipt = receiptsByNumber.get(fi.getReceiptNumber());
-                return toReceiptResponse(fi, receipt != null ? receipt.getCollectedBy() : null);
-            })
+            .map(fi -> toReceiptResponse(fi, receiptsByNumber.get(fi.getReceiptNumber())))
             .collect(Collectors.toCollection(ArrayList::new));
+
+        // Double-entry paired CHEQUE_BOUNCE reversal rows so Payment History reconciles 1:1 with Paid KPI
+        Map<String, List<FeeInstallment>> bouncedByReceipt = new LinkedHashMap<>();
+        for (FeeInstallment fi : installments) {
+            com.cms.model.PaymentReceipt receipt = receiptsByNumber.get(fi.getReceiptNumber());
+            boolean isBounced = (receipt != null && "BOUNCED".equals(receipt.getInstrumentStatus()))
+                || (fi.getRefundNumber() != null && fi.getRefundNumber().startsWith("BOUNCED-"));
+            if (isBounced) {
+                bouncedByReceipt.computeIfAbsent(fi.getReceiptNumber(), k -> new ArrayList<>()).add(fi);
+            }
+        }
+        bouncedByReceipt.forEach((receiptNumber, bouncedItems) ->
+            receipts.add(toChequeBounceReceiptResponse(receiptNumber, bouncedItems, receiptsByNumber.get(receiptNumber)))
+        );
 
         // Approved student refund vouchers
         refundRepository.findByStudentIdAndStatusOrderByPaymentDateDescIdDesc(studentId, "APPROVED")
@@ -585,6 +886,15 @@ public class PaymentCollectionService {
                 .map(r -> toRefundReceiptResponse(r, studentId))
                 .forEach(receipts::add);
         });
+
+        // Paid late-fee penalty receipts (isolated from FeeInstallment principal ledger)
+        if (penaltyRepository != null) {
+            penaltyRepository.findByStudentIdAndIsPaidTrueOrderByPaymentDateDescIdDesc(studentId)
+                .stream()
+                .filter(p -> p.getReceiptNumber() != null && !p.getReceiptNumber().isBlank())
+                .map(this::toLateFeeReceiptResponse)
+                .forEach(receipts::add);
+        }
 
         receipts.sort(
             Comparator.comparing(ReceiptResponse::paymentDate, Comparator.nullsLast(Comparator.reverseOrder()))
@@ -619,6 +929,30 @@ public class PaymentCollectionService {
         );
     }
 
+    private ReceiptResponse toLateFeeReceiptResponse(com.cms.model.Penalty penalty) {
+        BigDecimal paid = penalty.getPaidAmount() != null ? penalty.getPaidAmount() : penalty.getTotalPenalty();
+        return new ReceiptResponse(
+            penalty.getId(),
+            penalty.getReceiptNumber(),
+            penalty.getStudent().getId(),
+            penalty.getStudent().getFullName(),
+            penalty.getStudent().getRollNumber(),
+            penalty.getSemesterFee().getId(),
+            "Late Fee Penalty — " + penalty.getSemesterFee().getSemesterLabel(),
+            penalty.getSemesterFee().getYearNumber(),
+            paid,
+            penalty.getPaymentDate() != null ? penalty.getPaymentDate() : penalty.getPenaltyEndDate(),
+            penalty.getPaymentMode(),
+            penalty.getTransactionReference(),
+            penalty.getPaymentRemarks(),
+            penalty.getPaidAt() != null ? penalty.getPaidAt() : penalty.getUpdatedAt(),
+            "LATE_FEE",
+            null,
+            "LATE_FEE",
+            penalty.getCollectedBy()
+        );
+    }
+
     public ReceiptResponse getReceiptById(Long studentId, Long installmentId) {
         if (!studentRepository.existsById(studentId)) {
             throw new ResourceNotFoundException("Student not found with id: " + studentId);
@@ -630,15 +964,15 @@ public class PaymentCollectionService {
             throw new ResourceNotFoundException("Receipt not found for student with id: " + studentId);
         }
 
-        String collectedBy = paymentReceiptRepository.findByReceiptNumber(installment.getReceiptNumber())
-            .map(com.cms.model.PaymentReceipt::getCollectedBy)
+        com.cms.model.PaymentReceipt receipt = paymentReceiptRepository.findByReceiptNumber(installment.getReceiptNumber())
             .orElse(null);
-        return toReceiptResponse(installment, collectedBy);
+        return toReceiptResponse(installment, receipt);
     }
 
     public List<ReceiptSummaryResponse> getAllReceiptSummaries() {
         Map<String, List<FeeInstallment>> grouped =
             installmentRepository.findAllByOrderByPaymentDateDescIdDesc().stream()
+                .filter(fi -> fi.getRefundedAt() == null)
                 .collect(Collectors.groupingBy(
                     FeeInstallment::getReceiptNumber, LinkedHashMap::new, Collectors.toList()));
 
@@ -677,9 +1011,13 @@ public class PaymentCollectionService {
         }).toList();
     }
 
-    private ReceiptResponse toReceiptResponse(FeeInstallment fi, String collectedBy) {
+    private ReceiptResponse toReceiptResponse(FeeInstallment fi, com.cms.model.PaymentReceipt receipt) {
         String feeCategory = fi.getSemesterFee().getAllocation().isHasHostelFee()
             ? "TUITION_AND_HOSTEL" : "TUITION_ONLY";
+        String instrumentStatus = receipt != null ? receipt.getInstrumentStatus() : null;
+        if (instrumentStatus == null && fi.getRefundNumber() != null && fi.getRefundNumber().startsWith("BOUNCED-")) {
+            instrumentStatus = "BOUNCED";
+        }
         return new ReceiptResponse(
             fi.getId(), fi.getReceiptNumber(),
             fi.getStudent().getId(), fi.getStudent().getFullName(), fi.getStudent().getRollNumber(),
@@ -687,7 +1025,63 @@ public class PaymentCollectionService {
             fi.getSemesterFee().getYearNumber(),
             fi.getAmountPaid(), fi.getPaymentDate(), fi.getPaymentMode().name(),
             fi.getTransactionReference(), fi.getRemarks(), fi.getCreatedAt(),
-            "PAYMENT", null, feeCategory, collectedBy
+            "PAYMENT", null, feeCategory,
+            receipt != null ? receipt.getCollectedBy() : null,
+            instrumentStatus,
+            receipt != null ? receipt.getInstrumentBankName() : null,
+            receipt != null ? receipt.getBouncedAt() : fi.getRefundedAt(),
+            receipt != null ? receipt.getBounceReason() : null,
+            receipt != null ? receipt.getBankReturnMemoRef() : null
+        );
+    }
+
+    private ReceiptResponse toChequeBounceReceiptResponse(String originalReceiptNumber,
+                                                           List<FeeInstallment> bouncedItems,
+                                                           com.cms.model.PaymentReceipt receipt) {
+        FeeInstallment first = bouncedItems.getFirst();
+        BigDecimal totalBounced = bouncedItems.stream()
+            .map(FeeInstallment::getAmountPaid)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Instant bouncedAt = receipt != null && receipt.getBouncedAt() != null
+            ? receipt.getBouncedAt()
+            : first.getRefundedAt();
+        java.time.LocalDate bounceDate = bouncedAt != null
+            ? bouncedAt.atZone(java.time.ZoneId.of("Asia/Kolkata")).toLocalDate()
+            : first.getPaymentDate();
+        String labels = bouncedItems.stream()
+            .map(fi -> fi.getSemesterFee().getSemesterLabel())
+            .distinct()
+            .collect(Collectors.joining(", "));
+        String bounceNumber = first.getRefundNumber() != null && !first.getRefundNumber().isBlank()
+            ? first.getRefundNumber()
+            : "BOUNCED-" + originalReceiptNumber;
+        String feeCategory = first.getSemesterFee().getAllocation().isHasHostelFee()
+            ? "TUITION_AND_HOSTEL" : "TUITION_ONLY";
+
+        return new ReceiptResponse(
+            -first.getId(),
+            bounceNumber,
+            first.getStudent().getId(),
+            first.getStudent().getFullName(),
+            first.getStudent().getRollNumber(),
+            first.getSemesterFee().getId(),
+            labels,
+            first.getSemesterFee().getYearNumber(),
+            totalBounced.negate(),
+            bounceDate,
+            first.getPaymentMode().name(),
+            first.getTransactionReference(),
+            receipt != null && receipt.getBounceReason() != null ? receipt.getBounceReason() : first.getRemarks(),
+            bouncedAt != null ? bouncedAt : first.getCreatedAt(),
+            "CHEQUE_BOUNCE",
+            originalReceiptNumber,
+            feeCategory,
+            receipt != null ? receipt.getCollectedBy() : null,
+            "BOUNCED",
+            receipt != null ? receipt.getInstrumentBankName() : null,
+            bouncedAt,
+            receipt != null ? receipt.getBounceReason() : null,
+            receipt != null ? receipt.getBankReturnMemoRef() : null
         );
     }
 

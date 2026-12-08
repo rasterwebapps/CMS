@@ -111,6 +111,10 @@ export interface StudentFeeAllocation {
   installmentFees: InstallmentFeeDetail[];
   createdAt: string;
   updatedAt: string;
+  admissionCategory?: string | null;
+  admissionNumber?: string | null;
+  academicYearName?: string | null;
+  pendingClearanceAmount?: number;
 }
 
 export interface InstallmentFeeDetail {
@@ -157,6 +161,11 @@ export interface CollectPaymentRequest {
   remarks?: string;
   /** Bank transfer/DD only + FEE_COLLECT_EXCESS — allow amount above total outstanding. */
   allowExcess?: boolean;
+  /** Student Cheque / DD metadata */
+  instrumentBankName?: string;
+  instrumentBranch?: string;
+  instrumentDate?: string;
+  drawerName?: string;
 }
 
 export interface CollectPaymentResponse {
@@ -176,6 +185,11 @@ export interface CollectPaymentResponse {
   surplusAmount: number;
   /** Full name of the staff member who collected this payment. */
   collectedBy: string | null;
+  /** RECEIPT (immediate) | INSTRUMENT_ACK (deferred cheque/DD) */
+  submissionType?: 'RECEIPT' | 'INSTRUMENT_ACK' | null;
+  acknowledgmentNumber?: string | null;
+  instrumentId?: number | null;
+  instrumentStatus?: string | null;
 }
 
 export interface PenaltyResponse {
@@ -197,6 +211,43 @@ export interface PenaltyDetail {
   overdueDays: number;
   totalPenalty: number;
   isPaid: boolean;
+  isWaived?: boolean;
+  waivedBy?: string | null;
+  waivedAt?: string | null;
+  waiveReason?: string | null;
+  lateFeeType?: 'FLAT' | 'PER_DAY';
+  graceDays?: number;
+  effectiveDueDate?: string | null;
+  receiptNumber?: string | null;
+  paymentDate?: string | null;
+  paymentMode?: string | null;
+  collectedBy?: string | null;
+  isFrozen?: boolean;
+}
+
+export interface CollectPenaltyRequest {
+  paymentDate: string;
+  paymentMode: 'CASH' | 'UPI' | 'CARD' | 'BANK_TRANSFER';
+  transactionReference?: string;
+  remarks?: string;
+}
+
+export interface CollectPenaltyResponse {
+  receiptNumber: string;
+  penaltyId: number;
+  studentId: number;
+  studentName: string;
+  rollNumber: string;
+  installmentLabel: string;
+  amountPaid: number;
+  paymentDate: string;
+  paymentMode: string;
+  transactionReference: string | null;
+  remarks: string | null;
+  feeCategory: 'LATE_FEE';
+  collectedBy: string | null;
+  createdAt: string;
+  updatedPenalties: PenaltyResponse;
 }
 
 export interface FeeExplorerResult {
@@ -222,6 +273,7 @@ export interface FeeExplorerParams {
   academicYear?: string | null;
   yearOfStudy?: number | null;
   allocationStatus?: string | null;
+  studentStatus?: string | null;
 }
 
 export interface StudentFeeSummary {
@@ -239,6 +291,10 @@ export interface StudentFeeSummary {
   academicYearName?: string;
   collectibleOutstanding: number;
   currentInstallmentDue: number;
+  pendingClearanceAmount?: number;
+  admissionCategory?: string | null;
+  currentTermNumber?: number | null;
+  studentStatus?: string | null;
 }
 
 export interface EnquiryYearFee {
@@ -276,12 +332,20 @@ export interface Receipt {
   transactionReference: string | null;
   remarks: string | null;
   createdAt: string;
-  receiptType: 'PAYMENT' | 'ENQUIRY_PAYMENT' | 'REFUND';
+  receiptType: 'PAYMENT' | 'ENQUIRY_PAYMENT' | 'REFUND' | 'CHEQUE_BOUNCE' | 'LATE_FEE';
   originalReceiptNumber: string | null;
-  feeCategory: 'TUITION_ONLY' | 'TUITION_AND_HOSTEL' | null;
+  feeCategory: 'TUITION_ONLY' | 'TUITION_AND_HOSTEL' | 'LATE_FEE' | null;
   /** Full name of the staff member who actually collected/approved this transaction — null when
    *  not recorded (e.g. legacy receipts collected before this field was tracked). */
   collectedBy: string | null;
+  /** Physical instrument clearance status: NOT_APPLICABLE | PENDING_CLEARANCE | CLEARED | BOUNCED */
+  instrumentStatus?: string | null;
+  instrumentBankName?: string | null;
+  bouncedAt?: string | null;
+  bounceReason?: string | null;
+  bankReturnMemoRef?: string | null;
+  acknowledgmentNumber?: string | null;
+  submittedDate?: string | null;
 }
 
 export interface ReceiptSummary {
@@ -319,12 +383,17 @@ export interface ReceiptDisplayData {
   /** Human-readable installment(s) covered, e.g. "Year 1 – Semester 1" */
   installmentsCovered: string;
   installmentBreakdown: Array<{ label: string; amount: number }>;
-  feeCategory?: 'TUITION_ONLY' | 'TUITION_AND_HOSTEL' | null;
+  feeCategory?: 'TUITION_ONLY' | 'TUITION_AND_HOSTEL' | 'LATE_FEE' | null;
   /** Full name of the staff member who actually collected/approved this transaction — null/absent
    *  when not recorded (e.g. legacy receipts collected before this field was tracked). */
   collectedBy?: string | null;
   /** Moment the record was created — used as the payment's clock-time on the printed receipt. */
   createdAt?: string | null;
+  /** Decision #4: Instrument clearance status & issuing bank for Cheque/DD receipts. */
+  instrumentStatus?: string | null;
+  instrumentBankName?: string | null;
+  acknowledgmentNumber?: string | null;
+  submittedDate?: string | null;
 }
 
 /**
@@ -350,7 +419,7 @@ export interface UnifiedReceiptSummary {
   remarks: string | null;
   installmentsCovered: string | null;
   collectedBy: string | null;
-  feeCategory: 'TUITION_ONLY' | 'TUITION_AND_HOSTEL' | null;
+  feeCategory: 'TUITION_ONLY' | 'TUITION_AND_HOSTEL' | 'LATE_FEE' | null;
   createdAt: string;
   /** PAYMENT = original receipt; REFUND = reversal record */
   receiptType: 'PAYMENT' | 'REFUND';
@@ -358,6 +427,16 @@ export interface UnifiedReceiptSummary {
   refunded: boolean;
   /** PENDING or APPROVED when refund flow is active for this original receipt; null otherwise. */
   refundStatus: 'PENDING' | 'APPROVED' | null;
+  settlementStatus?: string | null;
+  instrumentBankName?: string | null;
+  instrumentBranch?: string | null;
+  instrumentDate?: string | null;
+  drawerName?: string | null;
+  instrumentStatus?: string | null;
+  bounceReason?: string | null;
+  bankReturnMemoRef?: string | null;
+  acknowledgmentNumber?: string | null;
+  submittedDate?: string | null;
 }
 
 export interface FeeRefundRequest {
@@ -403,6 +482,8 @@ export interface FeeRefundSummary {
   approvedAt: string | null;
   // Populated after REJECTED
   rejectionReason: string | null;
+  originalReceiptSettlementStatus?: string | null;
+  originalInstrumentStatus?: string | null;
 }
 
 export interface FeeRefundApprovalRequest {

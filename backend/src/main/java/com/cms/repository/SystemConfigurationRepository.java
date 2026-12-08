@@ -1,5 +1,6 @@
 package com.cms.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,6 +12,8 @@ import com.cms.model.SystemConfiguration;
 public interface SystemConfigurationRepository extends JpaRepository<SystemConfiguration, Long>, JpaSpecificationExecutor<SystemConfiguration> {
 
     Optional<SystemConfiguration> findByConfigKey(String configKey);
+
+    List<SystemConfiguration> findByConfigKeyIn(Collection<String> configKeys);
 
     List<SystemConfiguration> findByCategory(String category);
 

@@ -1,5 +1,6 @@
 package com.cms.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,6 +17,8 @@ import jakarta.persistence.LockModeType;
 public interface StudentFeeAllocationRepository extends JpaRepository<StudentFeeAllocation, Long> {
 
     Optional<StudentFeeAllocation> findByStudentId(Long studentId);
+
+    List<StudentFeeAllocation> findByStudentIdIn(Collection<Long> studentIds);
 
     /** Acquires a row-level write lock — use only inside a write @Transactional. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -6,6 +6,7 @@ import { PaymentModeLabelPipe } from '../../../shared/pipes/payment-mode-label.p
 import { CmsStatusBadgeComponent } from '../../../shared/status-badge/status-badge.component';
 import { GuardianFeeService } from '../../guardian/guardian-fee.service';
 import { StudentFeeAllocation, Receipt, PenaltyResponse } from '../../finance/finance.model';
+import { PaymentInstrumentSummary } from '../../finance/instruments/payment-instrument.model';
 import { WardContextService } from '../../../core/ward-context/ward-context.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ToastService } from '../../../core/toast/toast.service';
@@ -41,12 +42,16 @@ export class WardFeesComponent {
   protected readonly receiptsLoading = signal(false);
   protected readonly penalties = signal<PenaltyResponse | null>(null);
   protected readonly penaltiesLoading = signal(false);
+  protected readonly instruments = signal<PaymentInstrumentSummary[]>([]);
 
   protected readonly paymentAmount = signal<number | null>(null);
   protected readonly payingNow = signal(false);
 
   protected readonly totalPending = () =>
     this.summary()?.installmentFees.reduce((sum, i) => sum + i.pendingAmount, 0) ?? 0;
+
+  protected readonly pendingClearanceAmount = () =>
+    Number(this.summary()?.pendingClearanceAmount ?? 0);
 
   constructor() {
     effect(() => {
@@ -55,7 +60,30 @@ export class WardFeesComponent {
       this.loadSummary(studentId);
       this.loadReceipts(studentId);
       this.loadPenalties(studentId);
+      this.loadInstruments(studentId);
     });
+  }
+
+  private loadInstruments(studentId: number): void {
+    this.guardianFeeService.getWardInstruments(studentId).subscribe({
+      next: (rows) => this.instruments.set(rows),
+      error: () => this.instruments.set([]),
+    });
+  }
+
+  protected formatInstrumentStage(status: string): string {
+    switch (status) {
+      case 'RECEIVED':
+      case 'PENDING_PEER_HANDOVER': return 'Received — Awaiting Accounts Handover';
+      case 'IN_SETTLEMENT':
+      case 'IN_TRANSIT': return 'In Transit to Accounts Office';
+      case 'ACKNOWLEDGED': return 'Received by Accounts — Queued for Bank Deposit';
+      case 'BANK_DEPOSITED': return 'Deposited in Bank — Awaiting Bank Clearance';
+      case 'CLEARED': return 'Cleared — Official Receipt Issued';
+      case 'BOUNCED': return 'Bounced (Dishonoured)';
+      case 'CANCELLED_RETURNED': return 'Returned / Cancelled Before Deposit';
+      default: return status;
+    }
   }
 
   private loadSummary(studentId: number): void {

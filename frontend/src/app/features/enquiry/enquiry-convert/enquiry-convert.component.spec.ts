@@ -136,7 +136,7 @@ describe('EnquiryConvertComponent (Counselling State Advisory & Confirm Dialog)'
             getDocumentChecklist: () => of({ mandatory: {}, optional: {} }),
           },
         },
-        { provide: SettingsService, useValue: { getAll: () => of([]) } },
+        { provide: SettingsService, useValue: { getPublicFlags: () => of({}) } },
         { provide: ToastService, useValue: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } },
         { provide: MatDialog, useValue: { open: dialogOpenSpy } },
       ],

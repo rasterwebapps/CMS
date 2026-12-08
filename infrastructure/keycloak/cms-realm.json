@@ -114,6 +114,7 @@
   ],
   "loginTheme": "cms",
   "displayName": "College Management System",
+  "passwordPolicy": "length(8) and upperCase(1) and digits(1)",
   "resetPasswordAllowed": true,
   "actionTokenGeneratedByUserLifespan": 1800,
   "bruteForceProtected": true,

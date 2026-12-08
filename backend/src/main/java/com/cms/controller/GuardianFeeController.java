@@ -73,6 +73,14 @@ public class GuardianFeeController {
             .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    @GetMapping("/fee-instruments")
+    @PreAuthorize("@perm.has('MY_WARD_FEE_VIEW')")
+    public ResponseEntity<List<com.cms.dto.PaymentInstrumentDtos.PaymentInstrumentSummaryDto>> feeInstruments(
+            @PathVariable Long studentId, @AuthenticationPrincipal Jwt jwt) {
+        guardianService.assertIsMyWard(username(jwt), studentId);
+        return ResponseEntity.ok(guardianFeeSelfServiceService.findWardInstruments(studentId));
+    }
+
     @PostMapping("/fee-payments/orders")
     @PreAuthorize("@perm.has('MY_WARD_FEE_PAY')")
     public ResponseEntity<RazorpayOrderResponse> createFeePaymentOrder(

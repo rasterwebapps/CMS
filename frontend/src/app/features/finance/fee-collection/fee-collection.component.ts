@@ -23,7 +23,7 @@ import { FEE_COLLECTION_TOUR, COLLECT_BALANCE_TOUR, FEE_COLLECTION_FLOW_MAP, COL
 import { ToastService } from '../../../core/toast/toast.service';
 import { AppDatePipe } from '../../../shared/pipes/app-date.pipe';
 import { scrollToFirstInvalid } from '../../../shared/utils/scroll-to-invalid';
-import { getPaymentModeLabel, PAYMENT_MODES } from '../../../shared/utils/payment-mode.utils';
+import { ENQUIRY_PAYMENT_MODES, getPaymentModeLabel } from '../../../shared/utils/payment-mode.utils';
 import { CashDenominationComponent } from '../../../shared/cash-denomination/cash-denomination.component';
 import { FeeReceiptDialogComponent } from '../../../shared/fee-receipt-dialog/fee-receipt-dialog.component';
 import { transactionReferenceRequiredValidator } from '../../../shared/validators/transaction-reference-validator';
@@ -186,7 +186,8 @@ export class FeeCollectionComponent implements OnInit, OnDestroy {
     });
   });
 
-  protected readonly paymentModes = PAYMENT_MODES;
+  /** Client Rule #2: Pre-enrollment enquiry collection allows CASH or UPI only. */
+  protected readonly paymentModes = ENQUIRY_PAYMENT_MODES;
   protected readonly getPaymentModeLabel = getPaymentModeLabel;
   protected readonly todayIsoDate = this.toIsoDate(new Date());
 

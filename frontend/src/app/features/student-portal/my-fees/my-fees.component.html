@@ -50,6 +50,54 @@
     </div>
   </div>
 
+  @if (instruments().length > 0) {
+    <div class="content-card">
+      <div class="std-card-inner">
+        <div class="std-card-hdr">
+          <h2>Cheques &amp; Demand Drafts (Clearance Status)</h2>
+          @if ((summary()?.pendingClearanceAmount ?? 0) > 0) {
+            <span class="std-summary">{{ summary()!.pendingClearanceAmount | inr }} in clearance</span>
+          }
+        </div>
+        <div class="table-wrapper">
+          <table class="std-table">
+            <thead>
+              <tr>
+                <th>Ack No.</th>
+                <th>Submitted</th>
+                <th>Instrument</th>
+                <th>Amount</th>
+                <th>Live Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (inst of instruments(); track inst.id) {
+                <tr>
+                  <td>
+                    {{ inst.acknowledgmentNumber }}
+                    @if (inst.receiptNumber) { <div>&rarr; {{ inst.receiptNumber }}</div> }
+                  </td>
+                  <td>{{ inst.submittedDate | date: 'mediumDate' }}</td>
+                  <td>{{ inst.instrumentType === 'DEMAND_DRAFT' ? 'DD' : 'Cheque' }} #{{ inst.instrumentNumber }} ({{ inst.bankName }})</td>
+                  <td>{{ inst.amount | inr }}</td>
+                  <td>
+                    @if (inst.status === 'CLEARED') {
+                      <span class="cms-badge cms-badge--soft-green">{{ formatInstrumentStage(inst.status) }}</span>
+                    } @else if (inst.status === 'BOUNCED') {
+                      <span class="cms-badge cms-badge--soft-red">{{ formatInstrumentStage(inst.status) }}</span>
+                    } @else {
+                      <span class="cms-badge cms-badge--soft-amber">{{ formatInstrumentStage(inst.status) }}</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
+
   <div class="content-card">
     <div class="std-card-inner">
       <div class="std-card-hdr">
@@ -67,6 +115,7 @@
               <tr>
                 <th>Receipt No.</th>
                 <th>Date</th>
+                <th>Status</th>
                 <th>Installment</th>
                 <th>Amount</th>
                 <th>Mode</th>
@@ -74,14 +123,37 @@
               </tr>
             </thead>
             <tbody>
-              @for (row of receipts(); track row.id) {
+              @for (row of receipts(); track row.receiptNumber + '-' + row.id) {
                 <tr>
                   <td>{{ row.receiptNumber }}</td>
                   <td>{{ row.paymentDate | date: 'mediumDate' }}</td>
+                  <td>
+                    @if (row.receiptType === 'CHEQUE_BOUNCE') {
+                      <span class="cms-badge cms-badge--soft-red">Cheque Bounced</span>
+                    } @else if (row.receiptType === 'REFUND') {
+                      <span class="cms-badge cms-badge--soft-amber">Refund</span>
+                    } @else if (row.receiptType === 'LATE_FEE') {
+                      <span class="cms-badge cms-badge--soft-amber">Late Fee</span>
+                    } @else if (row.instrumentStatus === 'BOUNCED') {
+                      <span class="cms-badge cms-badge--soft-red">Reversed</span>
+                    } @else if (row.instrumentStatus === 'PENDING_CLEARANCE') {
+                      <span class="cms-badge cms-badge--soft-amber">Pending Clearance</span>
+                    } @else if (row.instrumentStatus === 'CLEARED') {
+                      <span class="cms-badge cms-badge--soft-green">Cleared</span>
+                    } @else {
+                      <span class="cms-badge cms-badge--soft-green">Paid</span>
+                    }
+                  </td>
                   <td>{{ row.installmentLabel ?? '—' }}</td>
                   <td>{{ row.amountPaid | inr }}</td>
                   <td>{{ row.paymentMode | paymentModeLabel }}</td>
-                  <td>{{ row.transactionReference ?? '—' }}</td>
+                  <td>
+                    @if (row.receiptType === 'CHEQUE_BOUNCE' && (row.bankReturnMemoRef || row.bounceReason)) {
+                      {{ row.bankReturnMemoRef ? ('Memo: ' + row.bankReturnMemoRef) : '' }}{{ row.bankReturnMemoRef && row.bounceReason ? ' · ' : '' }}{{ row.bounceReason ?? '' }}
+                    } @else {
+                      {{ row.transactionReference ?? '—' }}
+                    }
+                  </td>
                 </tr>
               }
             </tbody>
@@ -120,10 +192,16 @@
               @for (row of penalties()!.penalties; track row.id) {
                 <tr>
                   <td>{{ row.installmentLabel }}</td>
-                  <td>{{ row.penaltyStartDate | date: 'mediumDate' }}</td>
-                  <td>{{ row.overdueDays }}</td>
+                  <td>{{ (row.effectiveDueDate ?? row.penaltyStartDate) | date: 'mediumDate' }}</td>
+                  <td>
+                    @if (row.lateFeeType === 'FLAT') {
+                      Flat
+                    } @else {
+                      {{ row.overdueDays }}
+                    }
+                  </td>
                   <td>{{ row.totalPenalty | inr }}</td>
-                  <td><cms-status-badge [status]="row.isPaid ? 'PAID' : 'PENDING'"></cms-status-badge></td>
+                  <td><cms-status-badge [status]="row.isWaived ? 'WAIVED' : row.isPaid ? 'PAID' : 'PENDING'"></cms-status-badge></td>
                 </tr>
               }
             </tbody>

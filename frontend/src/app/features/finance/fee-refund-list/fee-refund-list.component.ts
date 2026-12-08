@@ -30,7 +30,7 @@ import { TourService } from '../../../shared/tour/tour.service';
 import { FEE_REFUND_LIST_TOUR, FEE_REFUND_LIST_FLOW_MAP } from '../../../shared/tour/tours/finance.tours';
 import { ToastService } from '../../../core/toast/toast.service';
 import { PermissionService } from '../../../core/permissions/permission.service';
-import { PAYMENT_MODES } from '../../../shared/utils/payment-mode.utils';
+import { REFUND_PAYOUT_MODES } from '../../../shared/utils/payment-mode.utils';
 import { transactionReferenceRequiredValidator } from '../../../shared/validators/transaction-reference-validator';
 import { printRefundVoucher, downloadRefundVoucher, RefundVoucherData } from '../../../shared/utils/print-receipt.utils';
 import { CmsIconViewComponent } from '../../../shared/icons';
@@ -116,7 +116,8 @@ export class FeeRefundListComponent implements OnInit, OnDestroy {
   protected readonly displayedColumns = computed(() => this.colState.visibleColumns());
 
   protected readonly dataSource   = new MatTableDataSource<FeeRefundSummary>([]);
-  protected readonly paymentModes = PAYMENT_MODES;
+  /** Client Rule #1: Refund payouts disallow CASH — only banking modes are permitted. */
+  protected readonly paymentModes = REFUND_PAYOUT_MODES;
 
   protected readonly oneBookEnabled    = signal(false);
   protected readonly oneBookAllowCash  = signal(true);
@@ -226,11 +227,10 @@ export class FeeRefundListComponent implements OnInit, OnDestroy {
   }
 
   private loadOneBookConfig(): void {
-    this.settingsService.getByCategory('INTEGRATION').subscribe({
-      next: settings => {
-        const map = Object.fromEntries(settings.map(s => [s.configKey, s.configValue]));
-        this.oneBookEnabled.set(map['onebook.enabled'] === 'true');
-        this.oneBookAllowCash.set(map['onebook.allow_cash_in_cms'] !== 'false');
+    this.settingsService.getPublicFlags().subscribe({
+      next: flags => {
+        this.oneBookEnabled.set(flags['onebook.enabled'] === 'true');
+        this.oneBookAllowCash.set(flags['onebook.allow_cash_in_cms'] !== 'false');
       },
     });
   }
@@ -421,7 +421,21 @@ export class FeeRefundListComponent implements OnInit, OnDestroy {
   }
 
   protected isApprovalCashMode(): boolean {
-    return this.approvalForm.get('paymentMode')?.value === 'CASH';
+    return false;
+  }
+
+  /** Decision #9: Returns a block message if the underlying cash/cheque receipt is not yet settled/cleared. */
+  protected getApprovalBlockReason(r: FeeRefundSummary | null): string | null {
+    if (!r) return null;
+    const ss = r.originalReceiptSettlementStatus;
+    const is = r.originalInstrumentStatus;
+    if (ss && ss !== 'SETTLED' && ss !== 'BANK_DEPOSITED' && ss !== 'NOT_APPLICABLE') {
+      return `Awaiting Cash Settlement: original receipt is currently ${ss.replace(/_/g, ' ')}. Accounts must acknowledge the cashier's settlement batch before approving this refund.`;
+    }
+    if (is && is !== 'CLEARED' && is !== 'NOT_APPLICABLE') {
+      return `Awaiting Bank Clearance: original Cheque/DD instrument is currently ${is.replace(/_/g, ' ')}. It must be deposited and marked CLEARED before approving this refund.`;
+    }
+    return null;
   }
 
   protected confirmApprove(): void {

@@ -215,10 +215,9 @@ export class CommissionExplorerListComponent implements OnInit, OnDestroy {
   }
 
   private loadOneBookConfig(): void {
-    this.settingsService.getByCategory('INTEGRATION').subscribe({
-      next: (configs) => {
-        const get = (key: string) => configs.find(c => c.configKey === key)?.configValue ?? '';
-        this.oneBookEnabled.set(get('onebook.enabled') === 'true');
+    this.settingsService.getPublicFlags().subscribe({
+      next: (flags) => {
+        this.oneBookEnabled.set(flags['onebook.enabled'] === 'true');
       },
     });
   }

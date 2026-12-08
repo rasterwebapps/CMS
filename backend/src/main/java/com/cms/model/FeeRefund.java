@@ -14,6 +14,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "fee_refunds")
@@ -65,6 +66,10 @@ public class FeeRefund {
     /** PENDING | APPROVED | REJECTED */
     @Column(nullable = false, length = 20)
     private String status;
+
+    @Version
+    @Column(nullable = false)
+    private Long version = 0L;
 
     /** MANUAL (staff-initiated) | AUTO_EXCESS (system-generated for excess-over-outstanding bank payments). */
     @Column(nullable = false, length = 20)

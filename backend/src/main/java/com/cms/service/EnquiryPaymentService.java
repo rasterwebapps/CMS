@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +37,7 @@ import com.cms.repository.EnquiryRepository;
 import com.cms.repository.EnquiryStatusHistoryRepository;
 import com.cms.repository.FeeRefundRepository;
 import com.cms.repository.TermBillingScheduleRepository;
+import com.cms.util.CurrentUserResolver;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -79,6 +81,12 @@ public class EnquiryPaymentService {
     private final FeeRefundService feeRefundService;
     private final PermSecurityBean permSecurityBean;
 
+    @Autowired(required = false)
+    private CashSettlementService cashSettlementService;
+
+    @Autowired(required = false)
+    private CurrentUserResolver currentUserResolver;
+
     public EnquiryPaymentService(EnquiryPaymentRepository enquiryPaymentRepository,
                                   EnquiryRepository enquiryRepository,
                                   EnquiryStatusHistoryRepository statusHistoryRepository,
@@ -105,6 +113,15 @@ public class EnquiryPaymentService {
 
     @Transactional
     public EnquiryPaymentResponse collectPayment(Long enquiryId, EnquiryPaymentRequest request, String collectedBy) {
+        // Client Rule #2: Pre-enrollment enquiry payments are restricted to CASH or UPI only
+        if (request.paymentMode() != PaymentMode.CASH && request.paymentMode() != PaymentMode.UPI) {
+            throw new IllegalStateException(
+                "Pre-enrollment enquiry payments are restricted to CASH or UPI payment modes only");
+        }
+
+        Long activeOverrideId = cashSettlementService != null
+            ? cashSettlementService.assertEligibleToCollectAndGetOverrideId() : null;
+
         Enquiry enquiry = enquiryRepository.findByIdForUpdate(enquiryId)
             .orElseThrow(() -> new ResourceNotFoundException("Enquiry not found with id: " + enquiryId));
 
@@ -153,18 +170,13 @@ public class EnquiryPaymentService {
                 throw new IllegalStateException("No fees are currently due for collection for this enquiry");
             }
             if (excessRequested) {
-                if (!request.isAllowExcess()) {
-                    throw new IllegalStateException(
-                        "Payment amount (" + request.amountPaid() + ") exceeds the full course fee: " + fullCourseOutstandingBefore
-                    );
-                }
-                if (request.paymentMode() != PaymentMode.DEMAND_DRAFT && request.paymentMode() != PaymentMode.BANK_TRANSFER) {
-                    throw new IllegalStateException("Excess payment is only allowed for Demand Draft or Bank Transfer payments");
-                }
+                throw new IllegalStateException(
+                    "Payment amount (" + request.amountPaid() + ") exceeds the full course fee: " + fullCourseOutstandingBefore
+                );
             }
         }
 
-        String receiptNumber = unifiedReceiptService.generateReceiptNumber();
+        String receiptNumber = unifiedReceiptService.generateReceiptNumber(request.paymentDate());
 
         // With excess allowed, only the portion up to the full course fee is applied to the
         // enquiry's fee ledger — the rest is never allocated, only carved into a refund below.
@@ -206,6 +218,7 @@ public class EnquiryPaymentService {
         // Persist to the unified receipts table — the FULL amount physically received (matches
         // the bank/DD reference), not just the portion applied to fees when excess is carved out.
         BigDecimal receiptAmount = excessRequested ? request.amountPaid() : amountApplied;
+        Long collectedByUserId = currentUserResolver != null ? currentUserResolver.resolveCurrentUserId() : null;
         unifiedReceiptService.saveEnquiryReceipt(
             receiptNumber,
             enquiry.getId(), enquiry.getName(),
@@ -213,7 +226,8 @@ public class EnquiryPaymentService {
                 : enquiry.getProgram() != null ? enquiry.getProgram().getName() : null,
             receiptAmount, request.paymentDate(), request.paymentMode().name(),
             request.transactionReference(), request.remarks(),
-            towardsLabel, collectedBy, feeCategory);
+            towardsLabel, collectedBy, feeCategory,
+            collectedByUserId, activeOverrideId);
 
         if (excessRequested && excessAmount.compareTo(BigDecimal.ZERO) > 0) {
             feeRefundService.createAutoExcessRefund(enquiry, receiptNumber, excessAmount);
