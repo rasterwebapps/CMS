@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.cms.dto.CollectPaymentRequest;
 import com.cms.dto.CollectPaymentResponse;
+import com.cms.dto.CollectPenaltyRequest;
+import com.cms.dto.CollectPenaltyResponse;
 import com.cms.dto.EnquiryCreditApplicationDto;
 import com.cms.dto.FeeExplorerResponse;
 import com.cms.dto.FeeExplorerSemesterWiseRow;
@@ -176,6 +178,15 @@ public class StudentFeeController {
             .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    /** Current authenticated student's own deferred Cheque/DD instruments and live clearance status. */
+    @GetMapping("/my/instruments")
+    @PreAuthorize("@perm.has('MY_FEE_VIEW')")
+    public ResponseEntity<List<com.cms.dto.PaymentInstrumentDtos.PaymentInstrumentSummaryDto>> myInstruments(
+            @AuthenticationPrincipal Jwt jwt) {
+        String username = jwt != null ? jwt.getClaimAsString("preferred_username") : "";
+        return ResponseEntity.ok(studentFeeSelfServiceService.findMyInstruments(username));
+    }
+
     @PostMapping("/{studentId}/collect")
     @PreAuthorize("@perm.has('FEE_COLLECT')")
     public ResponseEntity<CollectPaymentResponse> collectPayment(
@@ -201,33 +212,56 @@ public class StudentFeeController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/penalties/{penaltyId}/collect")
+    @PreAuthorize("@perm.has('FEE_COLLECT')")
+    public ResponseEntity<CollectPenaltyResponse> collectPenalty(
+            @PathVariable Long penaltyId,
+            @Valid @RequestBody CollectPenaltyRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(penaltyCalculationService.collectPenalty(penaltyId, request));
+    }
+
+    public record WaivePenaltyRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(min = 5) String reason) {}
+
+    @PostMapping("/penalties/{penaltyId}/waive")
+    @PreAuthorize("@perm.has('FEE_PENALTY_WAIVE')")
+    public ResponseEntity<PenaltyResponse> waivePenalty(
+            @PathVariable Long penaltyId,
+            @Valid @RequestBody WaivePenaltyRequest request) {
+        return ResponseEntity.ok(penaltyCalculationService.waivePenalty(penaltyId, request.reason()));
+    }
+
     /**
      * Paginated fee explorer. When called with page/size params, returns a Spring Page of
      * StudentFeeSummary records. Falls back to the legacy unpaged response when the ?legacy=true
-     * param is present (used by the old non-paginated client).
+     * param is present (used by Collect Payment).
      */
     @GetMapping("/explorer")
+    @PreAuthorize("@perm.hasAny('STUDENT_FEE_VIEW', 'STUDENT_FEE_MANAGE', 'FEE_COLLECT')")
     public ResponseEntity<?> explorer(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String program,
             @RequestParam(required = false) String academicYear,
             @RequestParam(required = false) Integer yearOfStudy,
             @RequestParam(required = false) String allocationStatus,
+            @RequestParam(required = false) String studentStatus,
             @RequestParam(required = false, defaultValue = "false") boolean legacy,
             @PageableDefault(size = 25, sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
         if (legacy) {
             return ResponseEntity.ok(feeExplorerService.search(search));
         }
         Page<FeeExplorerResponse.StudentFeeSummary> page = feeExplorerService.searchPageable(
-            search, program, academicYear, yearOfStudy, allocationStatus, pageable);
+            search, program, academicYear, yearOfStudy, allocationStatus, studentStatus, pageable);
         return ResponseEntity.ok(page);
     }
 
     /** Distinct dropdown values for the fee explorer's Program/Academic Year/Year filters,
-     *  computed across every student rather than only the currently loaded page. */
+     *  queried directly in SQL and scoped to the active studentStatus filter. */
     @GetMapping("/explorer/filter-options")
-    public ResponseEntity<FeeExplorerService.FilterOptions> explorerFilterOptions() {
-        return ResponseEntity.ok(feeExplorerService.getFilterOptions());
+    @PreAuthorize("@perm.hasAny('STUDENT_FEE_VIEW', 'STUDENT_FEE_MANAGE', 'FEE_COLLECT')")
+    public ResponseEntity<FeeExplorerService.FilterOptions> explorerFilterOptions(
+            @RequestParam(required = false) String studentStatus) {
+        return ResponseEntity.ok(feeExplorerService.getFilterOptions(studentStatus));
     }
 
     @GetMapping("/explorer/export")
@@ -239,17 +273,19 @@ public class StudentFeeController {
             @RequestParam(required = false) String academicYear,
             @RequestParam(required = false) Integer yearOfStudy,
             @RequestParam(required = false) String allocationStatus,
+            @RequestParam(required = false) String studentStatus,
             @RequestParam(required = false) String sort,
             @RequestParam(required = false) String direction) {
 
         Sort exportSort = ExportSortUtils.resolve(
             sort, direction, EXPLORER_SORT_FIELDS.keySet(), "rollNumber", Sort.Direction.ASC);
         List<FeeExplorerResponse.StudentFeeSummary> data =
-            feeExplorerService.searchAll(search, program, academicYear, yearOfStudy, allocationStatus, exportSort);
+            feeExplorerService.searchAll(search, program, academicYear, yearOfStudy, allocationStatus, studentStatus, exportSort);
 
         Sort.Order order = ExportSortUtils.firstOrder(exportSort, "rollNumber", Sort.Direction.ASC);
         ExportMetadata meta = ExportMetadata.of("Student Fee Explorer Export")
             .filter("Search", search)
+            .filter("Student Status", formatStudentStatusFilter(studentStatus))
             .filter("Program", (program != null && !program.equals("ALL")) ? program : null)
             .filter("Academic Year", (academicYear != null && !academicYear.equals("ALL")) ? academicYear : null)
             .filter("Year of Study", yearOfStudy != null ? String.valueOf(yearOfStudy) : null)
@@ -274,17 +310,19 @@ public class StudentFeeController {
             @RequestParam(required = false) String academicYear,
             @RequestParam(required = false) Integer yearOfStudy,
             @RequestParam(required = false) String allocationStatus,
+            @RequestParam(required = false) String studentStatus,
             @RequestParam(required = false) String sort,
             @RequestParam(required = false) String direction) {
 
         Sort exportSort = ExportSortUtils.resolve(
             sort, direction, EXPLORER_SORT_FIELDS.keySet(), "rollNumber", Sort.Direction.ASC);
         List<FeeExplorerSemesterWiseRow> data = feeExplorerService.searchAllSemesterWise(
-            search, program, academicYear, yearOfStudy, allocationStatus, exportSort);
+            search, program, academicYear, yearOfStudy, allocationStatus, studentStatus, exportSort);
 
         Sort.Order order = ExportSortUtils.firstOrder(exportSort, "rollNumber", Sort.Direction.ASC);
         ExportMetadata meta = ExportMetadata.of("Student Fee Explorer Export — Semester-wise")
             .filter("Search", search)
+            .filter("Student Status", formatStudentStatusFilter(studentStatus))
             .filter("Program", (program != null && !program.equals("ALL")) ? program : null)
             .filter("Academic Year", (academicYear != null && !academicYear.equals("ALL")) ? academicYear : null)
             .filter("Year of Study", yearOfStudy != null ? String.valueOf(yearOfStudy) : null)
@@ -294,6 +332,14 @@ public class StudentFeeController {
         return ExportResponseFactory.respond(format, "fee-explorer-semester-wise",
             () -> feeExportService.toExcelSemesterWise(data, meta),
             () -> feeExportService.toPdfSemesterWise(data, meta));
+    }
+
+    private static String formatStudentStatusFilter(String studentStatus) {
+        if (studentStatus == null || studentStatus.isBlank()
+                || FeeExplorerService.DEFAULT_STUDENT_STATUS_FILTER.equalsIgnoreCase(studentStatus)) {
+            return "Active & On Leave";
+        }
+        return "ALL".equalsIgnoreCase(studentStatus) ? "All" : studentStatus;
     }
 
     /** Unified refund initiation — auto-detects entity type (STUDENT or ENQUIRY) from the receipt. */

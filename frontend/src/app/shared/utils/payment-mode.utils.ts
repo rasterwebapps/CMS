@@ -12,6 +12,28 @@ export const PAYMENT_MODES = [
   'SCHOLARSHIP',
 ] as const;
 
+/** Client Rule #2: Pre-enrollment (ENQUIRY) payments allow CASH or UPI only. */
+export const ENQUIRY_PAYMENT_MODES = [
+  'CASH',
+  'UPI',
+] as const;
+
+/** Immediate payment modes allowed for late-fee penalty collection (no deferred Cheque/DD). */
+export const PENALTY_PAYMENT_MODES = [
+  'CASH',
+  'UPI',
+  'BANK_TRANSFER',
+  'CARD',
+] as const;
+
+/** Client Rule #1: Refund payouts disallow CASH; only traceable banking channels are allowed. */
+export const REFUND_PAYOUT_MODES = [
+  'UPI',
+  'BANK_TRANSFER',
+  'CHEQUE',
+  'DEMAND_DRAFT',
+] as const;
+
 export type PaymentModeValue = (typeof PAYMENT_MODES)[number];
 
 /** Human-readable labels for each payment mode (full form — used in print receipts). */

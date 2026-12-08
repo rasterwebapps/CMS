@@ -231,7 +231,9 @@ public class FeeReportService {
             else if (totalPaid.compareTo(BigDecimal.ZERO) > 0)  status = DemandStatus.PARTIAL;
             else                                               status = DemandStatus.UNPAID;
 
-            List<FeeInstallment> installments = installmentRepository.findBySemesterFeeId(sf.getId());
+            List<FeeInstallment> installments = installmentRepository.findBySemesterFeeId(sf.getId()).stream()
+                .filter(fi -> fi.getRefundedAt() == null)
+                .toList();
             List<String> receiptNums = installments.stream().map(FeeInstallment::getReceiptNumber).toList();
             Map<String, PaymentReceipt> receiptByNumber = paymentReceiptRepository
                 .findByReceiptNumberIn(receiptNums).stream()

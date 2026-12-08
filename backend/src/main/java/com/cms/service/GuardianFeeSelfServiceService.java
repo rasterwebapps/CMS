@@ -34,6 +34,9 @@ public class GuardianFeeSelfServiceService {
     private final PaymentCollectionService paymentCollectionService;
     private final PenaltyCalculationService penaltyCalculationService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PaymentInstrumentService paymentInstrumentService;
+
     public GuardianFeeSelfServiceService(FeeFinalizationService feeFinalizationService,
                                           PaymentCollectionService paymentCollectionService,
                                           PenaltyCalculationService penaltyCalculationService) {
@@ -61,6 +64,12 @@ public class GuardianFeeSelfServiceService {
     /** Outstanding late-fee penalties, same empty-not-error handling as the summary. */
     public Optional<PenaltyResponse> findWardPenalties(Long studentId) {
         return safeGetPenalties(studentId);
+    }
+
+    /** Ward's deferred Cheque/DD instruments and live clearance status. */
+    public List<com.cms.dto.PaymentInstrumentDtos.PaymentInstrumentSummaryDto> findWardInstruments(Long studentId) {
+        if (paymentInstrumentService == null) return List.of();
+        return paymentInstrumentService.getStudentInstruments(studentId);
     }
 
     private Optional<PenaltyResponse> safeGetPenalties(Long studentId) {

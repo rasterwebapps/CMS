@@ -127,5 +127,33 @@ class UserPermissionServiceTest {
         org.mockito.Mockito.verify(appUserRepository, org.mockito.Mockito.times(2))
             .findByKeycloakUsername("user2");
     }
+
+    @Test
+    void shouldReturnEmptySetWhenUserIsInactive() {
+        Permission p1 = new Permission("USER_VIEW", "View Users", "USER", "");
+        AppRole role = new AppRole("ADMIN", "Admin", 3, false, null);
+        role.setId(1L);
+        role.setPermissions(Set.of(p1));
+
+        AppUser inactiveUser = new AppUser("deactivated", "inactive@test.com", "Inactive User", role, false, "system");
+        inactiveUser.setId(5L);
+        when(appUserRepository.findByKeycloakUsername("deactivated")).thenReturn(Optional.of(inactiveUser));
+
+        Set<String> permissions = userPermissionService.getPermissions("deactivated");
+
+        assertThat(permissions).isEmpty();
+    }
+
+    @Test
+    void shouldReturnFalseForIsSystemRoleWhenUserIsInactive() {
+        AppRole sysRole = new AppRole("DEV_ADMIN", "Developer Admin", 1, true, null);
+        sysRole.setId(1L);
+
+        AppUser inactiveSysUser = new AppUser("devadmin", "dev@test.com", "Dev Admin", sysRole, false, "system");
+        inactiveSysUser.setId(1L);
+        when(appUserRepository.findByKeycloakUsername("devadmin")).thenReturn(Optional.of(inactiveSysUser));
+
+        assertThat(userPermissionService.isSystemRole("devadmin")).isFalse();
+    }
 }
 

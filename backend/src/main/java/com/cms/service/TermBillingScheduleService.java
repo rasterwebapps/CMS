@@ -5,21 +5,25 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.cms.dto.TermBillingScheduleDto;
 import com.cms.dto.TermBillingScheduleRequest;
+import com.cms.exception.LifecycleConflictException;
 import com.cms.exception.ResourceNotFoundException;
 import com.cms.model.AcademicYear;
 import com.cms.model.TermBillingSchedule;
 import com.cms.model.TermInstance;
 import com.cms.model.enums.LateFeeType;
+import com.cms.model.enums.TermInstanceStatus;
 import com.cms.model.enums.TermType;
 import com.cms.repository.AcademicYearRepository;
 import com.cms.repository.SystemConfigurationRepository;
 import com.cms.repository.TermBillingScheduleRepository;
 import com.cms.repository.TermInstanceRepository;
+import com.cms.util.CurrentUserResolver;
 
 @Service
 @Transactional(readOnly = true)
@@ -33,6 +37,12 @@ public class TermBillingScheduleService {
     private final AcademicYearRepository academicYearRepository;
     private final TermInstanceRepository termInstanceRepository;
     private final SystemConfigurationRepository systemConfigurationRepository;
+
+    @Autowired(required = false)
+    private AuditLogService auditLogService;
+
+    @Autowired(required = false)
+    private CurrentUserResolver currentUserResolver;
 
     public TermBillingScheduleService(TermBillingScheduleRepository scheduleRepository,
                                        AcademicYearRepository academicYearRepository,
@@ -62,7 +72,9 @@ public class TermBillingScheduleService {
         schedule.setLateFeeAmount(request.lateFeeAmount());
         schedule.setGraceDays(request.graceDays() != null ? request.graceDays() : 0);
 
-        return toDto(scheduleRepository.save(schedule));
+        TermBillingSchedule saved = scheduleRepository.save(schedule);
+        recordScheduleAudit(saved);
+        return toDto(saved);
     }
 
     @Transactional
@@ -83,7 +95,9 @@ public class TermBillingScheduleService {
         schedule.setLateFeeAmount(request.lateFeeAmount());
         schedule.setGraceDays(request.graceDays() != null ? request.graceDays() : 0);
 
-        return toDto(scheduleRepository.save(schedule));
+        TermBillingSchedule saved = scheduleRepository.save(schedule);
+        recordScheduleAudit(saved);
+        return toDto(saved);
     }
 
     public TermBillingScheduleDto getTermBillingSchedule(Long academicYearId, TermType termType) {
@@ -139,12 +153,35 @@ public class TermBillingScheduleService {
             .orElseThrow(() -> new ResourceNotFoundException(
                 "No " + termType + " term instance configured for academic year " + academicYearId));
 
+        if (term.getStatus() == TermInstanceStatus.LOCKED) {
+            throw new LifecycleConflictException(
+                "The " + termType + " term for this academic year is locked and its billing schedule can no longer be changed.",
+                "ACADEMIC_YEAR_TERM_LOCKED", "TermInstance", term.getId(), null);
+        }
+
         LocalDate earliestAllowed = term.getStartDate().minusDays(resolveAdvanceDays());
         if (dueDate.isBefore(earliestAllowed) || dueDate.isAfter(term.getEndDate())) {
             throw new IllegalArgumentException(
                 "Due date must be between " + earliestAllowed + " and " + term.getEndDate()
                     + " for the " + termType + " term");
         }
+    }
+
+    private void recordScheduleAudit(TermBillingSchedule saved) {
+        if (auditLogService == null) {
+            return;
+        }
+        String actor = currentUserResolver != null ? currentUserResolver.resolveFullName() : "System";
+        auditLogService.record(
+            actor,
+            "TERM_BILLING_SCHEDULE_UPDATED",
+            "TermBillingSchedule",
+            String.valueOf(saved.getId()),
+            "Updated " + saved.getAcademicYear().getName() + " " + saved.getTermType()
+                + " billing schedule: dueDate=" + saved.getDueDate()
+                + ", lateFeeType=" + saved.getLateFeeType()
+                + ", lateFeeAmount=₹" + saved.getLateFeeAmount().toPlainString()
+                + ", graceDays=" + saved.getGraceDays());
     }
 
     /** Negative values would push the earliest-allowed due date past the term start; clamp to 0. */

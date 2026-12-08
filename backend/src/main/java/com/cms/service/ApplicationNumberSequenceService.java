@@ -29,6 +29,11 @@ public class ApplicationNumberSequenceService {
     public static final String REFUND_SERIES       = "REFUND_NUMBER";
     public static final String COMMISSION_SERIES   = "COMMISSION_NUMBER";
     public static final String DISBURSEMENT_SERIES = "DISBURSEMENT_NUMBER";
+    public static final String CASH_SETTLEMENT_SERIES = "CASH_SETTLEMENT_NUMBER";
+    public static final String BANK_DEPOSIT_SERIES    = "BANK_DEPOSIT_NUMBER";
+    public static final String CASH_HANDOVER_SERIES   = "CASH_HANDOVER_NUMBER";
+    public static final String INSTRUMENT_ACK_SERIES  = "INSTRUMENT_ACK_NUMBER";
+    public static final String MISC_COLLECTION_SERIES = "MISC_COLLECTION_NUMBER";
 
     private final NumberSeriesDefinitionRepository definitionRepository;
     private final NumberSequenceCounterRepository  counterRepository;
@@ -98,6 +103,16 @@ public class ApplicationNumberSequenceService {
     }
 
     @Transactional
+    public String nextReceiptNumber(LocalDate businessDate) {
+        return nextNumberForDate(RECEIPT_SERIES, businessDate != null ? businessDate : LocalDate.now());
+    }
+
+    @Transactional
+    public String nextInstrumentAckNumber(LocalDate submittedDate) {
+        return nextNumberForDate(INSTRUMENT_ACK_SERIES, submittedDate != null ? submittedDate : LocalDate.now());
+    }
+
+    @Transactional
     public String nextRefundNumber(int year) {
         return generateNumber(REFUND_SERIES, String.valueOf(year));
     }
@@ -110,6 +125,26 @@ public class ApplicationNumberSequenceService {
     @Transactional
     public String nextDisbursementNumber(int year) {
         return generateNumber(DISBURSEMENT_SERIES, String.valueOf(year));
+    }
+
+    @Transactional
+    public String nextCashSettlementNumber(int year) {
+        return generateNumber(CASH_SETTLEMENT_SERIES, String.valueOf(year));
+    }
+
+    @Transactional
+    public String nextBankDepositNumber(int year) {
+        return generateNumber(BANK_DEPOSIT_SERIES, String.valueOf(year));
+    }
+
+    @Transactional
+    public String nextCashHandoverNumber(int year) {
+        return generateNumber(CASH_HANDOVER_SERIES, String.valueOf(year));
+    }
+
+    @Transactional
+    public String nextMiscCollectionNumber(int year) {
+        return generateNumber(MISC_COLLECTION_SERIES, String.valueOf(year));
     }
 
     /**

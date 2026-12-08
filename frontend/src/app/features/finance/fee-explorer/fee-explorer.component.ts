@@ -7,6 +7,7 @@ import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { FinanceService } from '../finance.service';
 import { StudentFeeSummary } from '../finance.model';
+import { formatAdmissionCategory } from '../../student/student.model';
 import { InrPipe } from '../../../shared/pipes/inr.pipe';
 import { CmsEmptyStateComponent } from '../../../shared/empty-state/empty-state.component';
 import { CmsStatusBadgeComponent } from '../../../shared/status-badge/status-badge.component';
@@ -32,6 +33,7 @@ const DEFAULT_PAGE_SIZE = 25;
 const SEARCH_MIN_LENGTH = 2;
 const DEFAULT_SORT_FIELD = 'rollNumber';
 const DEFAULT_SORT_DIR: 'asc' | 'desc' = 'asc';
+const DEFAULT_STUDENT_STATUS = 'ACTIVE_AND_ON_LEAVE';
 // Only columns backed by a real, directly-queryable Student entity property (or join
 // path) belong here — searchPageable() sorts against Student via Specification before
 // the per-row fee totals are computed in Java, so totalFee/totalPaid/totalPending/
@@ -100,27 +102,49 @@ export class FeeExplorerComponent implements OnInit, OnDestroy {
   protected readonly exporting     = signal(false);
   protected readonly searchValue   = signal('');
   protected readonly computeInitials = computeInitials;
+  protected readonly formatAdmissionCategory = formatAdmissionCategory;
   protected totalElements          = 0;
+
+  protected formatAcademicMeta(row: StudentFeeSummary): string {
+    const parts: string[] = [];
+    if (row.academicYearName) parts.push(row.academicYearName);
+    if (row.yearOfStudy != null) parts.push(`Year ${row.yearOfStudy}`);
+    if (row.currentTermNumber != null) parts.push(`Term ${row.currentTermNumber}`);
+    return parts.join(' · ');
+  }
 
   protected readonly canExport = computed(() => this.permissionService.has('STUDENT_FEE_EXPORT'));
   protected readonly canExportSemWise = computed(() => this.permissionService.has('STUDENT_FEE_EXPORT_SEMESTER_WISE'));
 
   // ── Server-side filters — sent to the backend and reflected in the URL ───
-  protected filterProgram      = signal<string>('ALL');
-  protected filterAcademicYear = signal<string>('ALL');
-  protected filterYearOfStudy  = signal<string>('ALL');
-  protected filterAllocStatus  = signal<string>('ALL');
+  protected filterStudentStatus = signal<string>(DEFAULT_STUDENT_STATUS);
+  protected filterProgram       = signal<string>('ALL');
+  protected filterAcademicYear  = signal<string>('ALL');
+  protected filterYearOfStudy   = signal<string>('ALL');
+  protected filterAllocStatus   = signal<string>('ALL');
 
-  // Dropdown option lists span every student, not just whatever page is currently loaded.
+  // Dropdown option lists span every student in the active Student Status scope, not just the loaded page.
   protected readonly programs      = signal<string[]>([]);
   protected readonly academicYears = signal<string[]>([]);
   protected readonly yearsOfStudy  = signal<number[]>([]);
 
+  protected readonly STUDENT_STATUSES = [
+    { value: 'ALL',       label: 'All Students' },
+    { value: 'ACTIVE',    label: 'Active Only' },
+    { value: 'ON_LEAVE',  label: 'On Leave' },
+    { value: 'GRADUATED', label: 'Graduated' },
+    { value: 'WITHDRAWN', label: 'Withdrawn' },
+    { value: 'INACTIVE',  label: 'Inactive' },
+    { value: 'SUSPENDED', label: 'Suspended' },
+    { value: 'EXPELLED',  label: 'Expelled' },
+  ];
   protected readonly ALLOC_STATUSES = [
     { value: 'DRAFT',         label: 'Draft' },
     { value: 'FINALIZED',     label: 'Finalized' },
     { value: 'NOT_ALLOCATED', label: 'Not Allocated' },
   ];
+  protected readonly studentStatusFetchPage = staticOptionsFetchPage(() =>
+    this.STUDENT_STATUSES.map(s => ({ id: s.value, name: s.label })));
   protected readonly programFetchPage = staticOptionsFetchPage(() =>
     this.programs().map(p => ({ id: p, name: p })));
   protected readonly academicYearFetchPage = staticOptionsFetchPage(() =>
@@ -130,12 +154,15 @@ export class FeeExplorerComponent implements OnInit, OnDestroy {
   protected readonly allocStatusFetchPage = staticOptionsFetchPage(() =>
     this.ALLOC_STATUSES.map(s => ({ id: s.value, name: s.label })));
   protected readonly hasActiveFilters = computed(() =>
-    this.searchValue()        !== '' ||
-    this.filterProgram()      !== 'ALL' ||
-    this.filterAcademicYear() !== 'ALL' ||
-    this.filterYearOfStudy()  !== 'ALL' ||
-    this.filterAllocStatus()  !== 'ALL'
+    this.searchValue()         !== '' ||
+    this.filterStudentStatus() !== DEFAULT_STUDENT_STATUS ||
+    this.filterProgram()       !== 'ALL' ||
+    this.filterAcademicYear()  !== 'ALL' ||
+    this.filterYearOfStudy()   !== 'ALL' ||
+    this.filterAllocStatus()   !== 'ALL'
   );
+
+  private lastLoadedFilterOptionsStatus: string | null = null;
 
   // ── Pagination / sort state ───────────────────────────────────────────────
   private currentPage      = 0;
@@ -155,6 +182,7 @@ export class FeeExplorerComponent implements OnInit, OnDestroy {
     this.exporting.set(true);
     this.financeService.exportFeeExplorer(format, {
       search:           this.searchValue() || null,
+      studentStatus:    this.filterStudentStatus(),
       program:          this.filterProgram() !== 'ALL' ? this.filterProgram() : null,
       academicYear:     this.filterAcademicYear() !== 'ALL' ? this.filterAcademicYear() : null,
       yearOfStudy:      this.filterYearOfStudy() !== 'ALL' ? Number(this.filterYearOfStudy()) : null,
@@ -188,6 +216,7 @@ export class FeeExplorerComponent implements OnInit, OnDestroy {
     this.exporting.set(true);
     this.financeService.exportFeeExplorerSemesterWise(format, {
       search:           this.searchValue() || null,
+      studentStatus:    this.filterStudentStatus(),
       program:          this.filterProgram() !== 'ALL' ? this.filterProgram() : null,
       academicYear:     this.filterAcademicYear() !== 'ALL' ? this.filterAcademicYear() : null,
       yearOfStudy:      this.filterYearOfStudy() !== 'ALL' ? Number(this.filterYearOfStudy()) : null,
@@ -216,11 +245,12 @@ export class FeeExplorerComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.tourService.register('fee-explorer', FEE_EXPLORER_TOUR);
     this.tourService.registerFlowMap('fee-explorer', FEE_EXPLORER_FLOW_MAP);
-    this.loadFilterOptions();
 
     // URL params drive state — initial load + back-nav restore
     this.route.queryParams.pipe(takeUntil(this.destroy$)).subscribe(params => {
+      const nextStudentStatus = params['studentStatus'] ?? DEFAULT_STUDENT_STATUS;
       this.searchValue.set(params['search'] ?? '');
+      this.filterStudentStatus.set(nextStudentStatus);
       this.filterProgram.set(params['program'] ?? 'ALL');
       this.filterAcademicYear.set(params['academicYear'] ?? 'ALL');
       this.filterYearOfStudy.set(params['yearOfStudy'] ?? 'ALL');
@@ -229,6 +259,11 @@ export class FeeExplorerComponent implements OnInit, OnDestroy {
       this.currentPageSize  = params['size']      ? +params['size']     : DEFAULT_PAGE_SIZE;
       this.sortActive    = params['sortField'] ?? DEFAULT_SORT_FIELD;
       this.sortDirection = (params['sortDir']  ?? DEFAULT_SORT_DIR) as 'asc' | 'desc';
+
+      if (this.lastLoadedFilterOptionsStatus !== nextStudentStatus) {
+        this.lastLoadedFilterOptionsStatus = nextStudentStatus;
+        this.loadFilterOptions(nextStudentStatus);
+      }
       this.loadPage();
     });
 
@@ -266,6 +301,15 @@ export class FeeExplorerComponent implements OnInit, OnDestroy {
     this.navigate({ search: null, page: 0 });
   }
 
+  protected onStudentStatusChange(value: InfiniteSelectValue | null): void {
+    const val = value != null ? String(value) : DEFAULT_STUDENT_STATUS;
+    this.filterStudentStatus.set(val);
+    this.navigate({
+      studentStatus: val === DEFAULT_STUDENT_STATUS ? null : val,
+      page: 0,
+    });
+  }
+
   protected onProgramChange(value: InfiniteSelectValue | null): void {
     const val = value != null ? String(value) : 'ALL';
     this.filterProgram.set(val);
@@ -293,7 +337,7 @@ export class FeeExplorerComponent implements OnInit, OnDestroy {
   protected clearAllFilters(): void {
     this.searchValue.set('');
     this.navigate({
-      search: null, program: null, academicYear: null, yearOfStudy: null, allocationStatus: null, page: 0,
+      search: null, studentStatus: null, program: null, academicYear: null, yearOfStudy: null, allocationStatus: null, page: 0,
     });
   }
 
@@ -304,13 +348,14 @@ export class FeeExplorerComponent implements OnInit, OnDestroy {
   }
 
   private navigate(patch: Partial<{
-    search: string | null; program: string | null; academicYear: string | null;
+    search: string | null; studentStatus: string | null; program: string | null; academicYear: string | null;
     yearOfStudy: string | null; allocationStatus: string | null;
     page: number; size: number; sortField: string; sortDir: string;
   }>): void {
     const cur = this.route.snapshot.queryParams;
     const p: Record<string, string | number | null> = {
       search:           'search'           in patch ? patch.search ?? null           : this.searchValue() || null,
+      studentStatus:    'studentStatus'    in patch ? patch.studentStatus ?? null    : (cur['studentStatus'] ?? null),
       program:          'program'          in patch ? patch.program ?? null          : (cur['program'] ?? null),
       academicYear:     'academicYear'     in patch ? patch.academicYear ?? null     : (cur['academicYear'] ?? null),
       yearOfStudy:      'yearOfStudy'      in patch ? patch.yearOfStudy ?? null      : (cur['yearOfStudy'] ?? null),
@@ -322,6 +367,7 @@ export class FeeExplorerComponent implements OnInit, OnDestroy {
     };
     const qp: Record<string, string | number> = {};
     if (p['search'])           qp['search']           = p['search'] as string;
+    if (p['studentStatus'])    qp['studentStatus']    = p['studentStatus'] as string;
     if (p['program'])          qp['program']          = p['program'] as string;
     if (p['academicYear'])     qp['academicYear']     = p['academicYear'] as string;
     if (p['yearOfStudy'])      qp['yearOfStudy']      = p['yearOfStudy'] as string;
@@ -333,8 +379,8 @@ export class FeeExplorerComponent implements OnInit, OnDestroy {
     void this.router.navigate([], { relativeTo: this.route, queryParams: qp });
   }
 
-  private loadFilterOptions(): void {
-    this.financeService.getFeeExplorerFilterOptions().subscribe(opts => {
+  private loadFilterOptions(studentStatus: string): void {
+    this.financeService.getFeeExplorerFilterOptions(studentStatus).subscribe(opts => {
       this.programs.set(opts.programs);
       this.academicYears.set(opts.academicYears);
       this.yearsOfStudy.set(opts.yearsOfStudy);
@@ -352,6 +398,7 @@ export class FeeExplorerComponent implements OnInit, OnDestroy {
       page:             this.currentPage,
       size:             this.currentPageSize,
       sort:             `${SORT_FIELD_MAP[this.sortActive] ?? this.sortActive},${this.sortDirection}`,
+      studentStatus:    this.filterStudentStatus(),
       program:          program      !== 'ALL' ? program : null,
       academicYear:     academicYear !== 'ALL' ? academicYear : null,
       yearOfStudy:      yearOfStudy  !== 'ALL' ? Number(yearOfStudy) : null,

@@ -30,6 +30,7 @@ import com.cms.service.FeeExportService;
 import com.cms.service.FeeFinalizationService;
 import com.cms.service.FeeRefundExportService;
 import com.cms.service.FeeRefundService;
+import com.cms.service.MinioStorageService;
 import com.cms.service.OneBookIntegrationService;
 import com.cms.service.PaymentCollectionService;
 import com.cms.service.PenaltyCalculationService;
@@ -94,6 +95,9 @@ class StudentFeeSelfServiceSecurityTest {
     @MockBean
     private StudentFeeSelfServiceService studentFeeSelfServiceService;
 
+    @MockBean
+    private MinioStorageService minioStorageService;
+
     @Test
     void myFeeViewOnlyCanReadOwnSummaryReceiptsAndPenalties() throws Exception {
         when(userPermissionService.getPermissions("teststudent45")).thenReturn(Set.of("MY_FEE_VIEW"));
@@ -123,6 +127,15 @@ class StudentFeeSelfServiceSecurityTest {
                 .with(jwt().jwt(j -> j.claim("preferred_username", "teststudent45"))))
             .andExpect(status().isForbidden());
         mockMvc.perform(get("/student-fees/1/penalties")
+                .with(jwt().jwt(j -> j.claim("preferred_username", "teststudent45"))))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(get("/student-fees/explorer")
+                .with(jwt().jwt(j -> j.claim("preferred_username", "teststudent45"))))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(get("/student-fees/explorer").param("legacy", "true")
+                .with(jwt().jwt(j -> j.claim("preferred_username", "teststudent45"))))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(get("/student-fees/explorer/filter-options")
                 .with(jwt().jwt(j -> j.claim("preferred_username", "teststudent45"))))
             .andExpect(status().isForbidden());
     }
@@ -164,5 +177,27 @@ class StudentFeeSelfServiceSecurityTest {
         mockMvc.perform(get("/student-fees/1/semester-breakdown")
                 .with(jwt().jwt(j -> j.claim("preferred_username", "nobody"))))
             .andExpect(status().isForbidden());
+        mockMvc.perform(get("/student-fees/explorer")
+                .with(jwt().jwt(j -> j.claim("preferred_username", "nobody"))))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(get("/student-fees/explorer/filter-options")
+                .with(jwt().jwt(j -> j.claim("preferred_username", "nobody"))))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void feeCollectAndStudentFeeViewCanAccessExplorerEndpoints() throws Exception {
+        when(userPermissionService.getPermissions("cashier")).thenReturn(Set.of("FEE_COLLECT"));
+        when(feeExplorerService.getFilterOptions(null))
+            .thenReturn(new FeeExplorerService.FilterOptions(List.of(), List.of(), List.of()));
+        when(feeExplorerService.search(null))
+            .thenReturn(new com.cms.dto.FeeExplorerResponse(List.of()));
+
+        mockMvc.perform(get("/student-fees/explorer").param("legacy", "true")
+                .with(jwt().jwt(j -> j.claim("preferred_username", "cashier"))))
+            .andExpect(status().isOk());
+        mockMvc.perform(get("/student-fees/explorer/filter-options")
+                .with(jwt().jwt(j -> j.claim("preferred_username", "cashier"))))
+            .andExpect(status().isOk());
     }
 }

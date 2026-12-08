@@ -11,6 +11,11 @@ services:
     volumes:
       - cms-postgres-data:/var/lib/postgresql/data
       - ./infrastructure/postgres/01-create-test-database.sql:/docker-entrypoint-initdb.d/01-create-test-database.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cms -d cmsdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - cms-net
     restart: unless-stopped
@@ -20,6 +25,10 @@ services:
     container_name: cms-keycloak
     environment:
       JAVA_OPTS_APPEND: "-XX:-UseBASE64Intrinsics"
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/cmsdb
+      KC_DB_USERNAME: cms
+      KC_DB_PASSWORD: cms
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       KC_HTTP_PORT: 8280
@@ -44,6 +53,9 @@ services:
       - ./infrastructure/keycloak/cms-realm.json:/opt/keycloak/data/import/cms-realm.json:ro
       - ./infrastructure/keycloak/themes/cms:/opt/keycloak/themes/cms:ro
       - ./backend/local-dev.p12:/opt/keycloak/conf/local-dev.p12:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - cms-net
     restart: unless-stopped

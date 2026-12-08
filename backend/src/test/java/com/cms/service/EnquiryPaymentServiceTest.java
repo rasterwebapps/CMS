@@ -116,7 +116,7 @@ class EnquiryPaymentServiceTest {
         savedPayment.setCreatedAt(Instant.now());
 
         when(enquiryRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testEnquiry));
-        when(unifiedReceiptService.generateReceiptNumber()).thenReturn("RCP-2026-00001");
+        when(unifiedReceiptService.generateReceiptNumber(any(LocalDate.class))).thenReturn("RCP-2026-00001");
         when(enquiryPaymentRepository.save(any(EnquiryPayment.class))).thenReturn(savedPayment);
         when(enquiryPaymentRepository.sumAmountPaidByEnquiryId(1L)).thenReturn(BigDecimal.ZERO);
         when(enquiryRepository.save(any(Enquiry.class))).thenReturn(testEnquiry);
@@ -149,7 +149,7 @@ class EnquiryPaymentServiceTest {
         savedPayment.setCreatedAt(Instant.now());
 
         when(enquiryRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testEnquiry));
-        when(unifiedReceiptService.generateReceiptNumber()).thenReturn("RCP-2026-00001");
+        when(unifiedReceiptService.generateReceiptNumber(any(LocalDate.class))).thenReturn("RCP-2026-00001");
         when(enquiryPaymentRepository.save(any(EnquiryPayment.class))).thenReturn(savedPayment);
         when(enquiryPaymentRepository.sumAmountPaidByEnquiryId(1L)).thenReturn(BigDecimal.ZERO);
         when(enquiryRepository.save(any(Enquiry.class))).thenReturn(testEnquiry);
@@ -202,7 +202,7 @@ class EnquiryPaymentServiceTest {
 
         when(enquiryRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testEnquiry));
         when(enquiryPaymentRepository.sumAmountPaidByEnquiryId(1L)).thenReturn(new BigDecimal("20000.00"));
-        when(unifiedReceiptService.generateReceiptNumber()).thenReturn("RCP-2026-00001");
+        when(unifiedReceiptService.generateReceiptNumber(any(LocalDate.class))).thenReturn("RCP-2026-00001");
         when(enquiryPaymentRepository.save(any(EnquiryPayment.class))).thenReturn(savedPayment);
 
         EnquiryPaymentResponse response = enquiryPaymentService.collectPayment(1L, request, "cashier");
@@ -241,7 +241,7 @@ class EnquiryPaymentServiceTest {
 
         when(enquiryRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testEnquiry));
         when(enquiryPaymentRepository.sumAmountPaidByEnquiryId(1L)).thenReturn(BigDecimal.ZERO);
-        when(unifiedReceiptService.generateReceiptNumber()).thenReturn("RCP-2026-00001");
+        when(unifiedReceiptService.generateReceiptNumber(any(LocalDate.class))).thenReturn("RCP-2026-00001");
         when(enquiryPaymentRepository.save(any(EnquiryPayment.class))).thenReturn(savedPayment);
 
         EnquiryPaymentResponse response = enquiryPaymentService.collectPayment(1L, request, "cashier");
@@ -301,7 +301,7 @@ class EnquiryPaymentServiceTest {
 
         when(enquiryRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testEnquiry));
         when(enquiryPaymentRepository.sumAmountPaidByEnquiryId(1L)).thenReturn(new BigDecimal("55001.00"));
-        when(unifiedReceiptService.generateReceiptNumber()).thenReturn("RCP-2026-00002");
+        when(unifiedReceiptService.generateReceiptNumber(any(LocalDate.class))).thenReturn("RCP-2026-00002");
         when(enquiryPaymentRepository.save(any(EnquiryPayment.class))).thenReturn(savedPayment);
         when(enquiryRepository.save(any(Enquiry.class))).thenReturn(testEnquiry);
 

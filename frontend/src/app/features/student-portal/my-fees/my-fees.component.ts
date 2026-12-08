@@ -5,6 +5,7 @@ import { PaymentModeLabelPipe } from '../../../shared/pipes/payment-mode-label.p
 import { CmsStatusBadgeComponent } from '../../../shared/status-badge/status-badge.component';
 import { FinanceService } from '../../finance/finance.service';
 import { StudentFeeAllocation, Receipt, PenaltyResponse } from '../../finance/finance.model';
+import { PaymentInstrumentSummary } from '../../finance/instruments/payment-instrument.model';
 import { ToastService } from '../../../core/toast/toast.service';
 
 /**
@@ -32,11 +33,35 @@ export class MyFeesComponent implements OnInit {
   protected readonly receiptsLoading = signal(false);
   protected readonly penalties = signal<PenaltyResponse | null>(null);
   protected readonly penaltiesLoading = signal(false);
+  protected readonly instruments = signal<PaymentInstrumentSummary[]>([]);
 
   ngOnInit(): void {
     this.loadSummary();
     this.loadReceipts();
     this.loadPenalties();
+    this.loadInstruments();
+  }
+
+  private loadInstruments(): void {
+    this.financeService.getMyInstruments().subscribe({
+      next: (rows) => this.instruments.set(rows),
+      error: () => this.instruments.set([]),
+    });
+  }
+
+  protected formatInstrumentStage(status: string): string {
+    switch (status) {
+      case 'RECEIVED':
+      case 'PENDING_PEER_HANDOVER': return 'Received — Awaiting Accounts Handover';
+      case 'IN_SETTLEMENT':
+      case 'IN_TRANSIT': return 'In Transit to Accounts Office';
+      case 'ACKNOWLEDGED': return 'Received by Accounts — Queued for Bank Deposit';
+      case 'BANK_DEPOSITED': return 'Deposited in Bank — Awaiting Bank Clearance';
+      case 'CLEARED': return 'Cleared — Official Receipt Issued';
+      case 'BOUNCED': return 'Bounced (Dishonoured)';
+      case 'CANCELLED_RETURNED': return 'Returned / Cancelled Before Deposit';
+      default: return status;
+    }
   }
 
   private loadSummary(): void {

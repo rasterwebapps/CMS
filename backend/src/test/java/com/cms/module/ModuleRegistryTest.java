@@ -54,6 +54,12 @@ class ModuleRegistryTest {
             .map(ModuleDefinition::code).contains(ModuleRegistry.REPORTS);
         assertThat(ModuleRegistry.resolveModuleForPermissionCode("FEE_REFUND_APPROVE"))
             .map(ModuleDefinition::code).contains(ModuleRegistry.FINANCE);
+        assertThat(ModuleRegistry.resolveModuleForPermissionCode("FEE_REFUND"))
+            .map(ModuleDefinition::code).contains(ModuleRegistry.FINANCE);
+        assertThat(ModuleRegistry.resolveModuleForPermissionCode("FINANCE_LEGACY_BACKFILL_RUN"))
+            .map(ModuleDefinition::code).contains(ModuleRegistry.FINANCE);
+        assertThat(ModuleRegistry.resolveModuleForPermissionCode("CASH_SETTLEMENT_OVERRIDE"))
+            .map(ModuleDefinition::code).contains(ModuleRegistry.FINANCE);
     }
 
     @Test

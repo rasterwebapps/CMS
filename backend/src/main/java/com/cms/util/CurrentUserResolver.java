@@ -1,5 +1,7 @@
 package com.cms.util;
 
+import java.util.Optional;
+
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -46,5 +48,17 @@ public class CurrentUserResolver {
             .map(AppUser::getFullName)
             .filter(name -> name != null && !name.isBlank())
             .orElse(username);
+    }
+
+    public Optional<AppUser> resolveCurrentUser() {
+        String username = resolve();
+        if (username == null || username.isBlank()) {
+            return Optional.empty();
+        }
+        return appUserRepository.findByKeycloakUsernameWithRole(username);
+    }
+
+    public Long resolveCurrentUserId() {
+        return resolveCurrentUser().map(AppUser::getId).orElse(null);
     }
 }

@@ -295,6 +295,7 @@ class AppUserServiceTest {
     void shouldDeactivateUser() {
         AppRole role = createRole(2L, "FACULTY", "Faculty", 5);
         AppUser user = createUser(1L, "faculty1", "f@test.com", "Faculty", role);
+        user.setKeycloakUserId("kc-uuid-1");
         when(appUserRepository.findById(1L)).thenReturn(Optional.of(user));
         when(appUserRepository.save(any(AppUser.class))).thenReturn(user);
 
@@ -302,6 +303,24 @@ class AppUserServiceTest {
 
         assertThat(user.isActive()).isFalse();
         verify(userPermissionService).evict("faculty1");
+        verify(keycloakAdminService).setUserEnabled("kc-uuid-1", "faculty1", false);
+        verify(keycloakAdminService).logoutUserSessions("kc-uuid-1", "faculty1");
+    }
+
+    @Test
+    void shouldSyncKeycloakWhenUpdateDeactivatesUser() {
+        AppRole role = createRole(2L, "FACULTY", "Faculty", 5);
+        AppUser user = createUser(1L, "faculty1", "f@test.com", "Faculty", role);
+        user.setKeycloakUserId("kc-uuid-2");
+        when(appUserRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(appUserRepository.save(any(AppUser.class))).thenReturn(user);
+
+        appUserService.update(1L, new UpdateUserRequest(null, null, null, false), 3, "admin");
+
+        assertThat(user.isActive()).isFalse();
+        verify(userPermissionService).evict("faculty1");
+        verify(keycloakAdminService).setUserEnabled("kc-uuid-2", "faculty1", false);
+        verify(keycloakAdminService).logoutUserSessions("kc-uuid-2", "faculty1");
     }
 
     @Test
@@ -330,6 +349,7 @@ class AppUserServiceTest {
     void shouldReactivateUser() {
         AppRole role = createRole(2L, "FACULTY", "Faculty", 5);
         AppUser user = createUser(1L, "faculty1", "f@test.com", "Faculty", role);
+        user.setKeycloakUserId("kc-uuid-3");
         user.setActive(false);
         when(appUserRepository.findById(1L)).thenReturn(Optional.of(user));
         when(appUserRepository.save(any(AppUser.class))).thenReturn(user);
@@ -337,6 +357,8 @@ class AppUserServiceTest {
         appUserService.reactivate(1L, 3);
 
         assertThat(user.isActive()).isTrue();
+        verify(keycloakAdminService).setUserEnabled("kc-uuid-3", "faculty1", true);
+        verify(keycloakAdminService, never()).logoutUserSessions("kc-uuid-3", "faculty1");
     }
 
     @Test

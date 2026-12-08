@@ -147,11 +147,8 @@ public class AppUserService {
         if (request.email() != null) {
             changes.append("email='").append(request.email()).append("' ");
             user.setEmail(request.email());
-            if (user.getKeycloakUserId() != null) {
-                keycloakAdminService.updateUserEmail(user.getKeycloakUserId(), request.email());
-            } else {
-                log.warn("User {} has no keycloakUserId — email change not synced to Keycloak", user.getKeycloakUsername());
-            }
+            keycloakAdminService.updateUserEmail(
+                user.getKeycloakUserId(), user.getKeycloakUsername(), request.email());
         }
         if (request.roleName() != null) {
             AppRole newRole = resolveRole(request.roleName());
@@ -162,8 +159,15 @@ public class AppUserService {
             userPermissionService.evict(user.getKeycloakUsername());
         }
         if (request.isActive() != null) {
+            boolean previousActive = user.isActive();
             changes.append("isActive=").append(request.isActive()).append(' ');
             user.setActive(request.isActive());
+            if (previousActive != request.isActive()) {
+                if (!request.isActive()) {
+                    userPermissionService.evict(user.getKeycloakUsername());
+                }
+                syncKeycloakActiveStatus(user, request.isActive());
+            }
         }
 
         AppUser updated = appUserRepository.save(user);
@@ -212,6 +216,7 @@ public class AppUserService {
         user.setActive(false);
         appUserRepository.save(user);
         userPermissionService.evict(user.getKeycloakUsername());
+        syncKeycloakActiveStatus(user, false);
         auditLogService.record(actor, "USER_DEACTIVATED", "AppUser",
             String.valueOf(id), "Deactivated user '" + user.getKeycloakUsername() + "'");
     }
@@ -236,8 +241,18 @@ public class AppUserService {
 
         user.setActive(true);
         appUserRepository.save(user);
+        syncKeycloakActiveStatus(user, true);
         auditLogService.record(actor, "USER_REACTIVATED", "AppUser",
             String.valueOf(id), "Reactivated user '" + user.getKeycloakUsername() + "'");
+    }
+
+    private void syncKeycloakActiveStatus(AppUser user, boolean active) {
+        String keycloakUserId = user.getKeycloakUserId();
+        String username = user.getKeycloakUsername();
+        keycloakAdminService.setUserEnabled(keycloakUserId, username, active);
+        if (!active) {
+            keycloakAdminService.logoutUserSessions(keycloakUserId, username);
+        }
     }
 
     /**

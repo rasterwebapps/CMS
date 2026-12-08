@@ -83,7 +83,7 @@ class DashboardServiceTest {
         when(labRepository.count()).thenReturn(10L);
         when(equipmentRepository.count()).thenReturn(10L);
         when(examinationRepository.count()).thenReturn(10L);
-        when(paymentReceiptRepository.count()).thenReturn(10L);
+        when(paymentReceiptRepository.countRealizedReceipts()).thenReturn(10L);
         when(maintenanceRequestRepository.count()).thenReturn(10L);
         when(attendanceRepository.count()).thenReturn(10L);
         when(equipmentRepository.countByStatusGrouped()).thenReturn(List.of());
@@ -95,7 +95,7 @@ class DashboardServiceTest {
         when(enquiryPaymentRepository.sumAllAmountPaid()).thenReturn(BigDecimal.ZERO);
         when(enquiryRepository.findPaymentEligibleEnquiryIds()).thenReturn(List.of());
         when(allocationRepository.findFinalizedStudentIds()).thenReturn(List.of());
-        when(paymentReceiptRepository.findByPaymentDateBetween(any(LocalDate.class), any(LocalDate.class)))
+        when(paymentReceiptRepository.sumAmountByYearMonth(any(LocalDate.class), any(LocalDate.class)))
             .thenReturn(List.of());
 
         DashboardSummaryResponse response = dashboardService.getSummary();
@@ -131,7 +131,7 @@ class DashboardServiceTest {
         when(labRepository.count()).thenReturn(0L);
         when(equipmentRepository.count()).thenReturn(0L);
         when(examinationRepository.count()).thenReturn(0L);
-        when(paymentReceiptRepository.count()).thenReturn(0L);
+        when(paymentReceiptRepository.countRealizedReceipts()).thenReturn(0L);
         when(maintenanceRequestRepository.count()).thenReturn(0L);
         when(attendanceRepository.count()).thenReturn(0L);
         when(equipmentRepository.countByStatusGrouped()).thenReturn(List.of());
@@ -143,7 +143,7 @@ class DashboardServiceTest {
         when(enquiryPaymentRepository.sumAllAmountPaid()).thenReturn(BigDecimal.ZERO);
         when(enquiryRepository.findPaymentEligibleEnquiryIds()).thenReturn(List.of());
         when(allocationRepository.findFinalizedStudentIds()).thenReturn(List.of());
-        when(paymentReceiptRepository.findByPaymentDateBetween(any(LocalDate.class), any(LocalDate.class)))
+        when(paymentReceiptRepository.sumAmountByYearMonth(any(LocalDate.class), any(LocalDate.class)))
             .thenReturn(List.of());
 
         DashboardSummaryResponse response = dashboardService.getSummary();

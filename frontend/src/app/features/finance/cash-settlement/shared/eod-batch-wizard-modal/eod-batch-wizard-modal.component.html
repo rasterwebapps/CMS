@@ -1,0 +1,217 @@
+<div
+  class="cs-modal-backdrop"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="cs-wizard-title"
+  (click)="step() === 4 ? finish(false) : closed.emit()">
+  <div class="cs-modal" (click)="$event.stopPropagation()">
+    <div class="cs-modal__hdr">
+      <h3 id="cs-wizard-title">Initiate EOD Settlement Batch</h3>
+      <button
+        type="button"
+        class="cs-btn cs-btn--ghost cs-btn--sm cs-no-print"
+        aria-label="Close"
+        (click)="step() === 4 ? finish(false) : closed.emit()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <!-- Guided Stepper -->
+    <div class="cs-stepper cs-no-print">
+      <div class="cs-step" [class.cs-step--active]="step() === 1" [class.cs-step--done]="step() > 1">
+        <span class="cs-step__num">1</span> Review Drawer
+      </div>
+      <div class="cs-step-sep"></div>
+      @if (hasCash()) {
+        <div class="cs-step" [class.cs-step--active]="step() === 2" [class.cs-step--done]="step() > 2">
+          <span class="cs-step__num">2</span> Cash Count
+        </div>
+        <div class="cs-step-sep"></div>
+      }
+      <div class="cs-step" [class.cs-step--active]="step() === 3" [class.cs-step--done]="step() > 3">
+        <span class="cs-step__num">{{ hasCash() ? '3' : '2' }}</span> Handover Details
+      </div>
+      <div class="cs-step-sep"></div>
+      <div class="cs-step" [class.cs-step--active]="step() === 4">
+        <span class="cs-step__num">{{ hasCash() ? '4' : '3' }}</span> Batch Slip
+      </div>
+    </div>
+
+    <div class="cs-modal__body">
+      <!-- STEP 1: REVIEW DRAWER -->
+      @if (step() === 1) {
+        <div class="cs-banner cs-banner--info cs-mb-md">
+          <mat-icon>info</mat-icon>
+          <div>
+            <strong>100% of Unsettled Physical Receipts Auto-Included</strong>
+            <p>To prevent partial holding, all {{ status().unsettledReceiptCount }} unsettled physical receipt(s) in your drawer will be bundled into this settlement batch.</p>
+          </div>
+        </div>
+
+        <div class="cs-kpi-grid cs-kpi-grid--compact">
+          <div class="cs-kpi">
+            <span class="cs-kpi__label">Receipts</span>
+            <strong class="cs-kpi__val">{{ status().unsettledReceiptCount }}</strong>
+          </div>
+          <div class="cs-kpi">
+            <span class="cs-kpi__label">Physical Cash</span>
+            <strong class="cs-kpi__val">{{ status().unsettledCashAmount | inr }}</strong>
+          </div>
+          <div class="cs-kpi">
+            <span class="cs-kpi__label">Cheques &amp; DDs</span>
+            <strong class="cs-kpi__val">{{ (status().unsettledChequeAmount + status().unsettledDdAmount) | inr }}</strong>
+          </div>
+          <div class="cs-kpi cs-kpi--accent">
+            <span class="cs-kpi__label">Total Batch Amount</span>
+            <strong class="cs-kpi__val">{{ status().totalUnsettledAmount | inr }}</strong>
+          </div>
+        </div>
+      }
+
+      <!-- STEP 2: CASH DENOMINATIONS -->
+      @if (step() === 2 && hasCash()) {
+        <p class="cs-muted cs-mb-sm">
+          Count physical notes and coins in your drawer. Total must match <strong>{{ status().unsettledCashAmount | inr }}</strong> exactly.
+        </p>
+        <div class="cs-denom-wrap">
+          <app-cash-denomination
+            [expectedAmount]="status().unsettledCashAmount"
+            (validChange)="denomValid.set($event)"
+            (countsChange)="denomCounts = $event" />
+        </div>
+      }
+
+      <!-- STEP 3: HANDOVER DETAILS -->
+      @if (step() === 3) {
+        <div class="cs-form-grid">
+          <div class="cs-field">
+            <label>Handover Mode *</label>
+            <select [(ngModel)]="handoverMode">
+              <option value="COURIER_RUNNER">Via Transit Runner (Clerk / Driver / Security)</option>
+              <option value="DIRECT_ACCOUNTS">Direct to Accounts Desk</option>
+            </select>
+          </div>
+          <div class="cs-field">
+            <label>Counter Location</label>
+            <select [(ngModel)]="collectionLocation">
+              <option value="FRONT_OFFICE">Front Office</option>
+              <option value="HEAD_OFFICE">Head Office</option>
+              <option value="ADMISSION_CELL">Admission Cell</option>
+            </select>
+          </div>
+          <div class="cs-field">
+            <label>Pouch Seal Number {{ handoverMode === 'COURIER_RUNNER' ? '*' : '' }}</label>
+            <input type="text" [(ngModel)]="pouchSealNumber" placeholder="e.g. SEAL-8942" />
+          </div>
+        </div>
+
+        @if (handoverMode === 'COURIER_RUNNER') {
+          <div class="cs-subpanel">
+            <h4>Transit Runner Details (Optional now — or record later at pickup)</h4>
+            <p class="cs-muted cs-mb-sm">
+              Leave Runner Name blank to generate a <strong>PENDING HANDOVER</strong> batch with a 6-digit Pickup OTP, or enter Runner details now to dispatch immediately as <strong>IN TRANSIT</strong>.
+            </p>
+            <div class="cs-form-grid">
+              <div class="cs-field">
+                <label>Runner Name</label>
+                <input type="text" [(ngModel)]="courierName" placeholder="Driver / Clerk / Security name" />
+              </div>
+              <div class="cs-field">
+                <label>Runner Role</label>
+                <select [(ngModel)]="courierRole">
+                  <option value="DRIVER">Driver</option>
+                  <option value="CLERK">Clerk</option>
+                  <option value="SECURITY">Security</option>
+                </select>
+              </div>
+              <div class="cs-field">
+                <label>Runner Mobile #</label>
+                <input type="text" [(ngModel)]="courierPhone" placeholder="10-digit mobile" />
+              </div>
+            </div>
+          </div>
+        }
+      }
+
+      <!-- STEP 4: BATCH SLIP READY -->
+      @if (step() === 4 && createdBatch(); as detail) {
+        <div class="cs-banner cs-banner--ok cs-mb-md">
+          <mat-icon>check_circle</mat-icon>
+          <div>
+            <strong>Settlement Batch <span class="cs-code">{{ detail.batch.settlementNumber }}</span> Generated!</strong>
+            <p>
+              Status: <strong>{{ detail.batch.status.replaceAll('_', ' ') }}</strong>
+              @if (detail.batch.pouchSealNumber) { · Seal #<strong class="cs-code">{{ detail.batch.pouchSealNumber }}</strong> }
+            </p>
+          </div>
+        </div>
+
+        @if (detail.batch.handoverOtp && detail.batch.status === 'PENDING_HANDOVER') {
+          <div class="cs-otp-box">
+            <div>
+              <strong>6-Digit Runner Pickup OTP</strong>
+              <div class="cs-muted">Use this OTP when handing the sealed pouch to the Transit Runner.</div>
+            </div>
+            <span class="cs-otp-box__code">{{ detail.batch.handoverOtp }}</span>
+          </div>
+        }
+
+        <div class="cs-kpi-grid cs-kpi-grid--compact">
+          <div class="cs-kpi">
+            <span class="cs-kpi__label">Receipts Bundled</span>
+            <strong class="cs-kpi__val">{{ detail.batch.receiptCount }}</strong>
+          </div>
+          <div class="cs-kpi">
+            <span class="cs-kpi__label">Cash</span>
+            <strong class="cs-kpi__val">{{ detail.batch.totalCashAmount | inr }}</strong>
+          </div>
+          <div class="cs-kpi">
+            <span class="cs-kpi__label">Cheque / DD</span>
+            <strong class="cs-kpi__val">{{ (detail.batch.totalChequeAmount + detail.batch.totalDdAmount) | inr }}</strong>
+          </div>
+          <div class="cs-kpi cs-kpi--accent">
+            <span class="cs-kpi__label">Batch Total</span>
+            <strong class="cs-kpi__val">{{ detail.batch.totalBatchAmount | inr }}</strong>
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="cs-modal__ftr cs-no-print">
+      @if (step() < 4) {
+        <button type="button" class="cs-btn cs-btn--secondary" (click)="step() === 1 ? closed.emit() : prevStep()">
+          {{ step() === 1 ? 'Cancel' : 'Back' }}
+        </button>
+        <div class="cs-actions">
+          @if (step() < 3) {
+            <button
+              type="button"
+              class="cs-btn cs-btn--primary"
+              [disabled]="step() === 2 && hasCash() && !denomValid()"
+              (click)="nextStep()">
+              Next <mat-icon>arrow_forward</mat-icon>
+            </button>
+          } @else {
+            <button type="button" class="cs-btn cs-btn--primary" [disabled]="busy()" (click)="submitBatch()">
+              <mat-icon>check</mat-icon> Confirm &amp; Generate Batch Slip
+            </button>
+          }
+        </div>
+      } @else {
+        <button type="button" class="cs-btn cs-btn--secondary" (click)="printSlip()">
+          <mat-icon>print</mat-icon> Print Handover Slip
+        </button>
+        <div class="cs-actions">
+          @if (createdBatch()?.batch?.status === 'PENDING_HANDOVER') {
+            <button type="button" class="cs-btn cs-btn--secondary" (click)="finish(true)">
+              <mat-icon>local_shipping</mat-icon> Record Runner Pickup
+            </button>
+          }
+          <button type="button" class="cs-btn cs-btn--primary" (click)="finish(false)">
+            Done — View My Batches
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</div>

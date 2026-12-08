@@ -1,6 +1,7 @@
 package com.cms.repository;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -22,4 +23,12 @@ public interface EnquiryCreditApplicationRepository extends JpaRepository<Enquir
 
     @Query("SELECT COALESCE(SUM(a.amountApplied), 0) FROM EnquiryCreditApplication a WHERE a.enquiry.id = :enquiryId AND a.semesterFee.id = :semesterFeeId")
     BigDecimal sumAmountAppliedByEnquiryIdAndSemesterFeeId(@Param("enquiryId") Long enquiryId, @Param("semesterFeeId") Long semesterFeeId);
+
+    @Query("SELECT a.enquiry.id, COALESCE(SUM(a.amountApplied), 0) FROM EnquiryCreditApplication a " +
+           "WHERE a.enquiry.id IN :enquiryIds GROUP BY a.enquiry.id")
+    List<Object[]> sumAmountAppliedGroupedByEnquiryIds(@Param("enquiryIds") Collection<Long> enquiryIds);
+
+    @Query("SELECT a.enquiry.id, a.semesterFee.id, COALESCE(SUM(a.amountApplied), 0) FROM EnquiryCreditApplication a " +
+           "WHERE a.enquiry.id IN :enquiryIds GROUP BY a.enquiry.id, a.semesterFee.id")
+    List<Object[]> sumAmountAppliedGroupedByEnquiryIdsAndSemesterFeeId(@Param("enquiryIds") Collection<Long> enquiryIds);
 }

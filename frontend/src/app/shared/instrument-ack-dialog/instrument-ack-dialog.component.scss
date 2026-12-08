@@ -1,0 +1,220 @@
+.ack-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: color-mix(in srgb, var(--cms-text-primary) 45%, transparent);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.ack-modal {
+  width: 100%;
+  max-width: 540px;
+  background: var(--cms-bg-card);
+  color: var(--cms-text-primary);
+  border: 1px solid var(--cms-border-default);
+  border-radius: 14px;
+  padding: 1.5rem;
+  box-shadow: var(--cms-shadow-xl);
+}
+
+.ack-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.ack-eyebrow {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--cms-warning);
+  margin-bottom: 0.25rem;
+}
+
+.ack-title {
+  margin: 0;
+  font-family: var(--cms-font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--cms-text-primary);
+
+  em {
+    font-style: italic;
+    color: var(--cms-primary);
+  }
+}
+
+.ack-close-btn {
+  background: transparent;
+  border: 1px solid var(--cms-border-light);
+  border-radius: 8px;
+  color: var(--cms-text-secondary);
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--cms-bg-hover);
+    color: var(--cms-text-primary);
+  }
+}
+
+.ack-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  background: var(--cms-warning-light);
+  border: 1px solid var(--cms-warning);
+  color: var(--cms-text-primary);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  margin-bottom: 1rem;
+
+  .material-symbols-outlined {
+    color: var(--cms-warning);
+    font-size: 1.2rem;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  code {
+    font-family: var(--cms-font-mono);
+    font-size: 0.78rem;
+  }
+}
+
+.ack-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem 1rem;
+  border-radius: 10px;
+  background: var(--cms-bg-muted);
+  border: 1px solid var(--cms-border-light);
+  margin-bottom: 1rem;
+}
+
+.ack-label {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--cms-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.2rem;
+}
+
+.ack-code {
+  font-family: var(--cms-font-mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--cms-primary);
+}
+
+.ack-hero-right {
+  text-align: right;
+}
+
+.ack-amount {
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--cms-text-primary);
+}
+
+.ack-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.ack-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--cms-border-light);
+  font-size: 0.85rem;
+}
+
+.ack-key {
+  color: var(--cms-text-muted);
+}
+
+.ack-val {
+  color: var(--cms-text-primary);
+  font-weight: 500;
+  text-align: right;
+
+  .mono {
+    font-family: var(--cms-font-mono);
+    font-size: 0.82rem;
+  }
+}
+
+.ack-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.btn-primary,
+.btn-secondary,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  .material-symbols-outlined {
+    font-size: 1.05rem;
+  }
+}
+
+.btn-primary {
+  background: var(--cms-primary);
+  color: #ffffff;
+  border: 1px solid var(--cms-primary);
+
+  &:hover {
+    background: var(--cms-primary-hover);
+  }
+}
+
+.btn-secondary {
+  background: var(--cms-bg-subtle);
+  color: var(--cms-text-primary);
+  border: 1px solid var(--cms-border-default);
+
+  &:hover {
+    background: var(--cms-bg-hover);
+  }
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--cms-text-secondary);
+  border: 1px solid transparent;
+
+  &:hover {
+    background: var(--cms-bg-hover);
+  }
+}

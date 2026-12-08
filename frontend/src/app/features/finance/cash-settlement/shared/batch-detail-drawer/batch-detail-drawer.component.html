@@ -1,0 +1,316 @@
+<cms-flyout-panel
+  width="min(780px, 96vw)"
+  [ariaLabel]="'Batch ' + detail().batch.settlementNumber + ' Details'"
+  (closed)="closed.emit()">
+
+  <!-- Flyout Header -->
+  <div flyoutHeader class="cs-flyout-hdr">
+    <div>
+      <h3 class="cs-flyout-hdr__title">Batch <span class="cs-code">{{ detail().batch.settlementNumber }}</span> — {{ detail().batch.collectorName }}</h3>
+      <div class="cs-actions cs-flyout-hdr__meta">
+        <span class="cs-badge cs-badge--{{ detail().batch.status.toLowerCase() }}">
+          {{ detail().batch.status.replaceAll('_', ' ') }}
+        </span>
+        @if (detail().batch.adminDirectSettlement) {
+          <span class="cs-badge cs-badge--admin">Admin Direct</span>
+        }
+        <span class="cs-muted">{{ detail().batch.collectionLocation.replaceAll('_', ' ') }}</span>
+        @if (detail().batch.pouchSealNumber) {
+          <span class="cs-muted">· Seal #<strong class="cs-code">{{ detail().batch.pouchSealNumber }}</strong></span>
+        }
+      </div>
+    </div>
+    <button type="button" class="cs-btn cs-btn--secondary cs-btn--sm cs-no-print" (click)="printSlip()">
+      <mat-icon>print</mat-icon> Print Slip
+    </button>
+  </div>
+
+  <!-- Flyout Body -->
+  <div flyoutBody>
+    <!-- Batch Totals KPI Strip (4 balanced columns) -->
+    <div class="cs-kpi-grid cs-kpi-grid--compact">
+      <div class="cs-kpi">
+        <span class="cs-kpi__label">Receipts</span>
+        <strong class="cs-kpi__val">{{ detail().batch.receiptCount }}</strong>
+      </div>
+      <div class="cs-kpi">
+        <span class="cs-kpi__label">Cash</span>
+        <strong class="cs-kpi__val">{{ detail().batch.totalCashAmount | inr }}</strong>
+        @if ((detail().batch.miscCashAmount ?? 0) > 0) {
+          <span class="cs-muted">
+            Fee {{ (detail().batch.feeCashAmount ?? detail().batch.totalCashAmount) | inr }} ·
+            Misc {{ (detail().batch.miscCashAmount ?? 0) | inr }}
+          </span>
+        }
+      </div>
+      <div class="cs-kpi">
+        <span class="cs-kpi__label">Cheque / DD</span>
+        <strong class="cs-kpi__val">{{ (detail().batch.totalChequeAmount + detail().batch.totalDdAmount) | inr }}</strong>
+      </div>
+      <div class="cs-kpi cs-kpi--accent">
+        <span class="cs-kpi__label">Batch Total</span>
+        <strong class="cs-kpi__val">{{ detail().batch.totalBatchAmount | inr }}</strong>
+      </div>
+    </div>
+
+    <!-- Pickup OTP Box (Collector View for Pending Handover) -->
+    @if (mode() === 'collector' && detail().batch.status === 'PENDING_HANDOVER' && detail().batch.handoverOtp) {
+      <div class="cs-otp-box">
+        <div>
+          <strong>Transit Runner Pickup OTP</strong>
+          <div class="cs-muted">Share this 6-digit OTP with the Transit Runner when handing over the sealed pouch.</div>
+        </div>
+        <span class="cs-otp-box__code">{{ detail().batch.handoverOtp }}</span>
+      </div>
+    }
+
+    <!-- Transit / Verification / Bank Proof Metadata -->
+    @if (detail().batch.courierName) {
+      <p class="cs-muted cs-meta-line">
+        <strong>Transit Runner:</strong> {{ detail().batch.courierName }} ({{ detail().batch.courierRole || 'RUNNER' }})
+        @if (detail().batch.courierPhone) { · {{ detail().batch.courierPhone }} }
+      </p>
+    }
+    @if (detail().batch.verifiedByName) {
+      <p class="cs-muted cs-meta-line">
+        <strong>Verified By:</strong> {{ detail().batch.verifiedByName }}
+        @if (detail().batch.verificationRemarks) { — "{{ detail().batch.verificationRemarks }}" }
+      </p>
+    }
+    @if (detail().batch.rejectionReason) {
+      <div class="cs-banner cs-banner--blocked cs-mb-md">
+        <mat-icon>error_outline</mat-icon>
+        <div>
+          <strong>Batch Rejected</strong>
+          <p>{{ detail().batch.rejectionReason }}</p>
+        </div>
+      </div>
+    }
+    @if (detail().batch.bankDepositNumber) {
+      <div class="cs-banner cs-banner--ok cs-mb-md">
+        <mat-icon>account_balance</mat-icon>
+        <div>
+          <strong>Phase 2 Bank Deposit Recorded (<span class="cs-code">{{ detail().batch.bankDepositNumber }}</span>)</strong>
+          <p>
+            {{ detail().batch.bankName }} · Challan #<span class="cs-code">{{ detail().batch.bankChallanNumber }}</span>
+            @if (detail().batch.bankUtrReference) { · UTR: {{ detail().batch.bankUtrReference }} }
+            @if (detail().batch.bankDepositDate) { · {{ detail().batch.bankDepositDate | appDate }} }
+          </p>
+        </div>
+      </div>
+    }
+
+    <!-- Declared Cash Denominations -->
+    @if (declaredDenominations().length > 0) {
+      <div class="cs-mb-md">
+        <strong class="cs-section-label">Collector Declared Cash Denominations</strong>
+        <div class="cs-denom-summary">
+          @for (d of declaredDenominations(); track d.denominationValue) {
+            <span class="cs-denom-chip">
+              ₹{{ d.denominationValue }} × <strong>{{ d.noteCount }}</strong> = {{ d.lineTotal | inr }}
+            </span>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Student Cheques & DDs Clearance Status -->
+    @if (detail().instruments.length > 0) {
+      <h4 class="cs-section-heading">Cheques &amp; Demand Drafts ({{ detail().instruments.length }})</h4>
+      <div class="cs-table-wrap cs-mb-md">
+        <table class="cs-table">
+          <thead>
+            <tr>
+              <th>Cheque / DD No.</th>
+              <th>Bank &amp; Drawer</th>
+              <th>Student</th>
+              <th class="right">Amount</th>
+              <th>Clearance Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (inst of detail().instruments; track inst.id) {
+              <tr>
+                <td>
+                  <strong class="cs-code">#{{ inst.instrumentNumber }}</strong>
+                  <div class="cs-muted">{{ inst.instrumentType.replaceAll('_', ' ') }} · {{ inst.instrumentDate | appDate }}</div>
+                </td>
+                <td>
+                  {{ inst.bankName || '—' }}
+                  <div class="cs-muted">Drawer: {{ inst.drawerName || '—' }}</div>
+                </td>
+                <td>
+                  {{ inst.studentName }}
+                  <div class="cs-muted">{{ inst.rollNumber || '—' }}</div>
+                </td>
+                <td class="right"><strong>{{ inst.amount | inr }}</strong></td>
+                <td>
+                  <span class="cs-badge cs-badge--{{ inst.clearanceStatus.toLowerCase() }}">
+                    {{ inst.clearanceStatus.replaceAll('_', ' ') }}
+                  </span>
+                  @if (inst.bankDepositNumber) {
+                    <div class="cs-muted">{{ inst.depositBankName }} · <span class="cs-code">{{ inst.bankDepositNumber }}</span></div>
+                  }
+                  @if (inst.bankValueDate) {
+                    <div class="cs-muted">Cleared: {{ inst.bankValueDate | appDate }}</div>
+                  }
+                  @if (inst.bounceReasonCode) {
+                    <div class="cs-muted">{{ inst.bounceReasonCode.replaceAll('_', ' ') }} (Memo: {{ inst.bankReturnMemoRef }})</div>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <!-- Itemized Receipts Table -->
+    @if (detail().receipts.length > 0 || detail().instruments.length === 0) {
+      <h4 class="cs-section-heading">Itemized Receipts ({{ detail().receipts.length }})</h4>
+      <div class="cs-table-wrap">
+        <table class="cs-table">
+          <thead>
+            <tr>
+              <th>Receipt No.</th>
+              <th>Date</th>
+              <th>Payer</th>
+              <th>Mode</th>
+              <th>Ref / Bank</th>
+              <th class="right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of detail().receipts; track r.receiptNumber + '-' + r.id) {
+              <tr>
+                <td>
+                  <strong class="cs-code">{{ r.receiptNumber }}</strong>
+                  @if (r.collectionSource === 'MISC') {
+                    <div class="cs-muted">Misc · {{ r.categoryName || 'Other' }}</div>
+                  }
+                  @if (r.editedBeforeConfirm) {
+                    <span class="cs-pill cs-pill--amber">Edited Before Confirm</span>
+                  }
+                </td>
+                <td>{{ r.paymentDate | appDate }}</td>
+                <td>{{ r.payerName }}</td>
+                <td>{{ r.paymentMode | paymentModeLabel }}</td>
+                <td>
+                  <span class="cs-code">{{ r.transactionReference || '—' }}</span>
+                  @if (r.instrumentBankName) { <span class="cs-muted"> · {{ r.instrumentBankName }}</span> }
+                </td>
+                <td class="right"><strong>{{ r.amountPaid | inr }}</strong></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <!-- COLLECTOR ONLY: Two-Step Transit Runner Pickup -->
+    @if (showCollectorPickup()) {
+      <div class="cs-subpanel cs-no-print">
+        <h4>Handover to Transit Runner (Record Pickup)</h4>
+        <p class="cs-muted cs-mb-sm">
+          Enter the runner's details once the sealed pouch is physically handed over to mark this batch <strong>IN TRANSIT</strong>.
+        </p>
+        <div class="cs-form-grid">
+          <div class="cs-field">
+            <label>Runner Name *</label>
+            <input type="text" [(ngModel)]="pickupCourierName" placeholder="Driver / Clerk / Security name" />
+          </div>
+          <div class="cs-field">
+            <label>Runner Role *</label>
+            <select [(ngModel)]="pickupCourierRole">
+              <option value="DRIVER">Driver</option>
+              <option value="CLERK">Clerk</option>
+              <option value="SECURITY">Security</option>
+            </select>
+          </div>
+          <div class="cs-field">
+            <label>Runner Mobile #</label>
+            <input type="text" [(ngModel)]="pickupCourierPhone" placeholder="10-digit mobile" />
+          </div>
+          <div class="cs-field">
+            <label>Pouch Seal Number *</label>
+            <input type="text" [(ngModel)]="effectivePickupSeal" placeholder="e.g. SEAL-8942" />
+          </div>
+          <div class="cs-field">
+            <label>Handover OTP (Optional)</label>
+            <input type="text" [(ngModel)]="pickupOtp" placeholder="6-digit OTP if runner confirms" />
+          </div>
+        </div>
+        <div class="cs-actions">
+          <button type="button" class="cs-btn cs-btn--primary" [disabled]="busy()" (click)="confirmCourierPickup()">
+            <mat-icon>local_shipping</mat-icon> Confirm Runner Pickup (Mark IN TRANSIT)
+          </button>
+        </div>
+      </div>
+    }
+
+    <!-- ACCOUNTS ONLY: Verification & Sign-Off -->
+    @if (showAccountsVerify()) {
+      <div class="cs-subpanel cs-no-print">
+        <div class="cs-card-hdr">
+          <h4>Accounts Verification &amp; Sign-Off</h4>
+          @if (detail().batch.totalCashAmount > 0) {
+            <button type="button" class="cs-btn cs-btn--secondary cs-btn--sm" (click)="showAccountsRecount.set(!showAccountsRecount())">
+              <mat-icon>calculate</mat-icon>
+              {{ showAccountsRecount() ? 'Hide Cash Recount' : 'Recount Cash Denominations (Optional)' }}
+            </button>
+          }
+        </div>
+
+        @if (showAccountsRecount() && detail().batch.totalCashAmount > 0) {
+          <div class="cs-denom-wrap">
+            <app-cash-denomination
+              [expectedAmount]="detail().batch.totalCashAmount"
+              (validChange)="ackDenomValid.set($event)"
+              (countsChange)="ackDenomCounts = $event" />
+          </div>
+        }
+
+        <div class="cs-form-grid">
+          <div class="cs-field">
+            <label>Verification Remarks</label>
+            <input type="text" [(ngModel)]="ackRemarks" placeholder="Seal intact, physical cash & cheques verified" />
+          </div>
+        </div>
+
+        <div class="cs-actions">
+          <button
+            type="button"
+            class="cs-btn cs-btn--primary"
+            [disabled]="busy() || (showAccountsRecount() && detail().batch.totalCashAmount > 0 && !ackDenomValid())"
+            (click)="confirmAcknowledge()">
+            <mat-icon>verified</mat-icon> Acknowledge &amp; Mark SETTLED
+          </button>
+          <button type="button" class="cs-btn cs-btn--danger" [disabled]="busy()" (click)="showRejectPanel.set(!showRejectPanel())">
+            <mat-icon>cancel</mat-icon> Reject Batch
+          </button>
+        </div>
+
+        @if (showRejectPanel()) {
+          <div class="cs-subpanel cs-subpanel--danger">
+            <h4>Reject Entire Batch (Returns All Receipts to Collector)</h4>
+            <div class="cs-field cs-mb-sm">
+              <label>Discrepancy / Rejection Reason (Min. 5 characters) *</label>
+              <input type="text" [(ngModel)]="rejectReason" placeholder="Enter exact shortage or discrepancy details…" />
+            </div>
+            <div class="cs-actions">
+              <button type="button" class="cs-btn cs-btn--secondary cs-btn--sm" (click)="showRejectPanel.set(false)">Cancel</button>
+              <button type="button" class="cs-btn cs-btn--danger cs-btn--sm" [disabled]="busy()" (click)="confirmReject()">
+                Confirm Reject Entire Batch
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </div>
+
+  <!-- Flyout Footer -->
+  <div flyoutFooter class="cs-actions cs-actions--end cs-no-print">
+    <button type="button" class="cs-btn cs-btn--secondary" (click)="closed.emit()">Close</button>
+  </div>
+</cms-flyout-panel>

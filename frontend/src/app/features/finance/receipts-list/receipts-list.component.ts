@@ -118,16 +118,23 @@ export class ReceiptsListComponent implements OnInit, OnDestroy {
     { id: 'STUDENT', name: 'Student' },
     { id: 'ENQUIRY', name: 'Pre-enrollment' },
   ]);
+  protected readonly instrumentStatusFetchPage = staticOptionsFetchPage(() => [
+    { id: 'PENDING_CLEARANCE', name: 'Pending Clearance' },
+    { id: 'CLEARED',           name: 'Cheque Cleared' },
+    { id: 'BOUNCED',           name: 'Cheque Bounced' },
+  ]);
   protected readonly loading       = signal(false);
   protected readonly exporting     = signal(false);
-  protected readonly canExport     = computed(() => this.permissionService.has('RECEIPT_EXPORT'));
+  protected readonly canExport        = computed(() => this.permissionService.has('RECEIPT_EXPORT'));
+  protected readonly canRequestRefund = computed(() => this.permissionService.has('FEE_REFUND'));
 
   // ── Filters ────────────────────────────────────────────────────────────────
-  protected readonly searchValue    = signal('');
-  protected readonly selectedMode   = signal('');
-  protected readonly selectedType   = signal('');
-  protected readonly dateFrom       = signal('');
-  protected readonly dateTo         = signal('');
+  protected readonly searchValue              = signal('');
+  protected readonly selectedMode             = signal('');
+  protected readonly selectedType             = signal('');
+  protected readonly selectedInstrumentStatus = signal('');
+  protected readonly dateFrom                 = signal('');
+  protected readonly dateTo                   = signal('');
 
   // ── Server-side pagination / sort state ───────────────────────────────────
   protected totalElements   = 0;
@@ -138,7 +145,7 @@ export class ReceiptsListComponent implements OnInit, OnDestroy {
 
   protected readonly hasActiveFilters = computed(() =>
     !!this.searchValue() || !!this.selectedMode() || !!this.selectedType() ||
-    !!this.dateFrom() || !!this.dateTo()
+    !!this.selectedInstrumentStatus() || !!this.dateFrom() || !!this.dateTo()
   );
 
   // ── Refund initiation ──────────────────────────────────────────────────────
@@ -161,6 +168,7 @@ export class ReceiptsListComponent implements OnInit, OnDestroy {
       this.searchValue.set(params['search'] ?? '');
       this.selectedMode.set(params['paymentMode'] ?? '');
       this.selectedType.set(params['payerType'] ?? '');
+      this.selectedInstrumentStatus.set(params['instrumentStatus'] ?? '');
       this.dateFrom.set(params['fromDate'] ?? '');
       this.dateTo.set(params['toDate'] ?? '');
       this.currentPage      = params['page']      ? +params['page']     : 0;
@@ -192,14 +200,15 @@ export class ReceiptsListComponent implements OnInit, OnDestroy {
   private loadPage(): void {
     this.loading.set(true);
     this.financeService.getUnifiedReceiptsPage({
-      search:      this.searchValue().length >= 2 ? this.searchValue() : undefined,
-      paymentMode: this.selectedMode() || undefined,
-      payerType:   this.selectedType() || undefined,
-      fromDate:    this.dateFrom() || undefined,
-      toDate:      this.dateTo() || undefined,
-      page:        this.currentPage,
-      size:        this.currentPageSize,
-      sort:        `${SORT_FIELD_MAP[this.sortActive] ?? this.sortActive},${this.sortDirection}`,
+      search:           this.searchValue().length >= 2 ? this.searchValue() : undefined,
+      paymentMode:      this.selectedMode() || undefined,
+      payerType:        this.selectedType() || undefined,
+      instrumentStatus: this.selectedInstrumentStatus() || undefined,
+      fromDate:         this.dateFrom() || undefined,
+      toDate:           this.dateTo() || undefined,
+      page:             this.currentPage,
+      size:             this.currentPageSize,
+      sort:             `${SORT_FIELD_MAP[this.sortActive] ?? this.sortActive},${this.sortDirection}`,
     }).subscribe({
       next: page => {
         this.dataSource.data = page.content;
@@ -225,7 +234,10 @@ export class ReceiptsListComponent implements OnInit, OnDestroy {
   }
 
   protected clearFilters(): void {
-    this.navigate({ search: null, paymentMode: null, payerType: null, fromDate: null, toDate: null, page: 0 });
+    this.navigate({
+      search: null, paymentMode: null, payerType: null, instrumentStatus: null,
+      fromDate: null, toDate: null, page: 0,
+    });
   }
 
   protected onSortChange(sort: Sort): void {
@@ -235,10 +247,12 @@ export class ReceiptsListComponent implements OnInit, OnDestroy {
   }
 
   protected canInitiateRefund(r: UnifiedReceiptSummary): boolean {
-    return !r.refunded && !r.refundStatus;
+    return r.feeCategory !== 'LATE_FEE' && !r.refunded && !r.refundStatus && r.instrumentStatus !== 'BOUNCED';
   }
 
   protected getRefundBlockReason(r: UnifiedReceiptSummary): string {
+    if (r.feeCategory === 'LATE_FEE') return 'Late-fee penalty receipts are non-refundable';
+    if (r.instrumentStatus === 'BOUNCED') return 'Cheque bounced — payment already reversed';
     if (r.refunded || r.refundStatus === 'APPROVED') return 'Already refunded';
     if (r.refundStatus === 'PENDING') return 'Refund approval pending';
     return '';
@@ -300,6 +314,12 @@ export class ReceiptsListComponent implements OnInit, OnDestroy {
       signedByName:         r.collectedBy,
       signedByRole:         null,
       createdAt:            r.createdAt,
+      instrumentStatus:     r.instrumentStatus ?? null,
+      instrumentBankName:   r.instrumentBankName ?? null,
+      bounceReason:         r.bounceReason ?? null,
+      bankReturnMemoRef:    r.bankReturnMemoRef ?? null,
+      acknowledgmentNumber: r.acknowledgmentNumber ?? null,
+      submittedDate:        r.submittedDate ?? null,
     });
   }
 
@@ -321,6 +341,12 @@ export class ReceiptsListComponent implements OnInit, OnDestroy {
       signedByName:         r.collectedBy,
       signedByRole:         null,
       createdAt:            r.createdAt,
+      instrumentStatus:     r.instrumentStatus ?? null,
+      instrumentBankName:   r.instrumentBankName ?? null,
+      bounceReason:         r.bounceReason ?? null,
+      bankReturnMemoRef:    r.bankReturnMemoRef ?? null,
+      acknowledgmentNumber: r.acknowledgmentNumber ?? null,
+      submittedDate:        r.submittedDate ?? null,
     });
   }
 
@@ -332,13 +358,14 @@ export class ReceiptsListComponent implements OnInit, OnDestroy {
     }
     this.exporting.set(true);
     this.financeService.exportReceipts(format, {
-      search:      this.searchValue().length >= 2 ? this.searchValue() : null,
-      paymentMode: this.selectedMode() || null,
-      payerType:   this.selectedType() || null,
-      fromDate:    this.dateFrom() || null,
-      toDate:      this.dateTo() || null,
-      sort:        SORT_FIELD_MAP[this.sortActive] ?? this.sortActive,
-      direction:   this.sortDirection,
+      search:           this.searchValue().length >= 2 ? this.searchValue() : null,
+      paymentMode:      this.selectedMode() || null,
+      payerType:        this.selectedType() || null,
+      instrumentStatus: this.selectedInstrumentStatus() || null,
+      fromDate:         this.dateFrom() || null,
+      toDate:           this.dateTo() || null,
+      sort:             SORT_FIELD_MAP[this.sortActive] ?? this.sortActive,
+      direction:        this.sortDirection,
     }).subscribe({
       next: (blob) => {
         const ext = format === 'pdf' ? 'pdf' : 'xlsx';
@@ -370,22 +397,28 @@ export class ReceiptsListComponent implements OnInit, OnDestroy {
     this.navigate({ payerType: value != null ? String(value) : null, page: 0 });
   }
 
+  protected onInstrumentStatusFilterChange(value: InfiniteSelectValue | null): void {
+    this.navigate({ instrumentStatus: value != null ? String(value) : null, page: 0 });
+  }
+
   protected navigate(patch: Partial<{
     search: string | null; paymentMode: string | null; payerType: string | null;
+    instrumentStatus: string | null;
     fromDate: string | null; toDate: string | null; page: number; size: number;
     sortField: string | null; sortDir: string | null;
   }>): void {
     const cur = this.route.snapshot.queryParams;
     const merged = {
-      search:      'search'      in patch ? patch.search      : (cur['search'] ?? null),
-      paymentMode: 'paymentMode' in patch ? patch.paymentMode : (cur['paymentMode'] ?? null),
-      payerType:   'payerType'   in patch ? patch.payerType   : (cur['payerType'] ?? null),
-      fromDate:    'fromDate'    in patch ? patch.fromDate    : (cur['fromDate'] ?? null),
-      toDate:      'toDate'      in patch ? patch.toDate      : (cur['toDate'] ?? null),
-      page:        'page'        in patch ? patch.page        : this.currentPage,
-      size:        'size'        in patch ? patch.size        : this.currentPageSize,
-      sortField:   'sortField'   in patch ? patch.sortField   : (cur['sortField'] ?? null),
-      sortDir:     'sortDir'     in patch ? patch.sortDir     : (cur['sortDir'] ?? null),
+      search:           'search'           in patch ? patch.search           : (cur['search'] ?? null),
+      paymentMode:      'paymentMode'      in patch ? patch.paymentMode      : (cur['paymentMode'] ?? null),
+      payerType:        'payerType'        in patch ? patch.payerType        : (cur['payerType'] ?? null),
+      instrumentStatus: 'instrumentStatus' in patch ? patch.instrumentStatus : (cur['instrumentStatus'] ?? null),
+      fromDate:         'fromDate'         in patch ? patch.fromDate         : (cur['fromDate'] ?? null),
+      toDate:           'toDate'           in patch ? patch.toDate           : (cur['toDate'] ?? null),
+      page:             'page'             in patch ? patch.page             : this.currentPage,
+      size:             'size'             in patch ? patch.size             : this.currentPageSize,
+      sortField:        'sortField'        in patch ? patch.sortField        : (cur['sortField'] ?? null),
+      sortDir:          'sortDir'          in patch ? patch.sortDir          : (cur['sortDir'] ?? null),
     };
     const queryParams = Object.fromEntries(
       Object.entries(merged).filter(([, v]) => v !== null && v !== undefined && v !== ''),

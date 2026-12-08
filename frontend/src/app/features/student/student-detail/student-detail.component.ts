@@ -162,11 +162,10 @@ export class StudentDetailComponent implements OnInit {
   });
 
   protected readonly totalFeePaid = computed(() => {
-    // Option 1: paid fee in Student Explorer is driven by all successful receipts.
+    // Net realized paid amount across all receipts (payments + pre-admission minus refunds & bounced cheques).
     if (this.receiptsLoaded()) {
-      return this.studentReceipts()
-        .filter((receipt) => receipt.receiptType === 'PAYMENT' || receipt.receiptType === 'ENQUIRY_PAYMENT')
-        .reduce((sum, receipt) => sum + receipt.amountPaid, 0);
+      const net = this.studentReceipts().reduce((sum, receipt) => sum + receipt.amountPaid, 0);
+      return Math.max(0, net);
     }
 
     const l = this.feeLedger();
@@ -591,6 +590,10 @@ export class StudentDetailComponent implements OnInit {
           feeCategory:          r.feeCategory,
           collectedBy:          r.collectedBy,
           createdAt:            r.createdAt,
+          instrumentStatus:     r.instrumentStatus ?? null,
+          instrumentBankName:   r.instrumentBankName ?? null,
+          acknowledgmentNumber: r.acknowledgmentNumber ?? null,
+          submittedDate:        r.submittedDate ?? null,
         });
       },
       error: () => {

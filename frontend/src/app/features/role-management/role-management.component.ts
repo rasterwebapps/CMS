@@ -5,6 +5,7 @@ import { Subject, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatIconModule } from '@angular/material/icon';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { UserRoleService } from '../../core/permissions/user-role.service';
 import { PermissionService } from '../../core/permissions/permission.service';
 import { groupPermissionsByNav, colorForNavGroup } from '../../core/permissions/menu-order.util';
@@ -38,7 +39,7 @@ const ACTION_SUFFIXES = new Set([
 @Component({
   selector: 'app-role-management',
   standalone: true,
-  imports: [FormsModule, MatProgressSpinnerModule, MatTooltipModule, MatIconModule, WidgetPickerComponent, CmsEmptyStateComponent, CmsTourButtonComponent],
+  imports: [FormsModule, MatProgressSpinnerModule, MatTooltipModule, MatIconModule, MatCheckboxModule, WidgetPickerComponent, CmsEmptyStateComponent, CmsTourButtonComponent],
   templateUrl: './role-management.component.html',
   styleUrl: './role-management.component.scss',
 })
@@ -162,33 +163,6 @@ export class RoleManagementComponent implements OnInit {
     });
   }
 
-  /**
-   * Returns the assigned permissions for a role, grouped by resource prefix.
-   * Each inner array = one row (max 4 items visually enforced via CSS grid).
-   */
-  protected getRolePermRows(role: AppRoleResponse): AllPermissionsResponse[][] {
-    const codes = new Set(role.permissionCodes);
-    const map = new Map<string, AllPermissionsResponse[]>();
-    for (const p of this.allPerms()) {
-      if (!codes.has(p.code)) continue;
-      const prefix = this.resourcePrefix(p.code);
-      const arr = map.get(prefix) ?? [];
-      arr.push(p);
-      map.set(prefix, arr);
-    }
-    return Array.from(map.values());
-  }
-
-  /** Extract the short action label from a permission code (VIEW, CREATE → View, Create). */
-  protected actionLabel(code: string): string {
-    const parts = code.split('_');
-    const last = parts[parts.length - 1];
-    if (ACTION_SUFFIXES.has(last)) {
-      return last.charAt(0) + last.slice(1).toLowerCase();
-    }
-    return last;
-  }
-
   // ── Panel open / close ────────────────────────────────────────
   protected openCreate(): void {
     this.createForm = { name: '', displayName: '', description: '' };
@@ -279,6 +253,31 @@ export class RoleManagementComponent implements OnInit {
   protected groupSelectedCount(group: PermissionGroup): number {
     const set = this.editPermCodes();
     return group.permissions.filter(p => set.has(p.code)).length;
+  }
+
+  protected allInSubGroupChecked(sub: PermSubGroup): boolean {
+    const set = this.editPermCodes();
+    return sub.permissions.length > 0 && sub.permissions.every(p => set.has(p.code));
+  }
+
+  protected someInSubGroupChecked(sub: PermSubGroup): boolean {
+    const set = this.editPermCodes();
+    return sub.permissions.some(p => set.has(p.code)) && !this.allInSubGroupChecked(sub);
+  }
+
+  protected toggleSubGroup(sub: PermSubGroup): void {
+    if (!this.canAssignPermissions()) return;
+    const all = this.allInSubGroupChecked(sub);
+    this.editPermCodes.update(set => {
+      const next = new Set(set);
+      for (const p of sub.permissions) { if (all) next.delete(p.code); else next.add(p.code); }
+      return next;
+    });
+  }
+
+  protected subGroupSelectedCount(sub: PermSubGroup): number {
+    const set = this.editPermCodes();
+    return sub.permissions.filter(p => set.has(p.code)).length;
   }
 
   // ── Accordion expand / collapse ───────────────────────────────

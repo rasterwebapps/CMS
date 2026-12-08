@@ -74,6 +74,11 @@ public class FeeRefundService {
         PaymentReceipt receipt = receiptRepository.findByReceiptNumber(request.receiptNumber())
             .orElseThrow(() -> new ResourceNotFoundException("Receipt not found: " + request.receiptNumber()));
 
+        if ("BOUNCED".equals(receipt.getInstrumentStatus())) {
+            throw new IllegalStateException(
+                "Cannot initiate a refund for a bounced Cheque/DD receipt — its fee payment has already been reversed.");
+        }
+
         if (refundRepository.existsByOriginalReceiptNumberAndStatusNot(request.receiptNumber(), "REJECTED")) {
             throw new IllegalStateException("An active refund request already exists for receipt: " + request.receiptNumber());
         }
@@ -88,12 +93,17 @@ public class FeeRefundService {
     private FeeRefundResponse initiateStudentRefund(PaymentReceipt receipt,
                                                      FeeRefundRequest request,
                                                      String requestedBy) {
+        if ("LATE_FEE".equals(receipt.getFeeCategory())) {
+            throw new IllegalStateException("Late-fee penalty receipts are non-refundable.");
+        }
         var student = studentRepository.findById(receipt.getPayerId())
             .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + receipt.getPayerId()));
 
-        List<FeeInstallment> installments = installmentRepository.findByReceiptNumber(request.receiptNumber());
+        List<FeeInstallment> installments = installmentRepository.findByReceiptNumber(request.receiptNumber()).stream()
+            .filter(fi -> fi.getRefundedAt() == null)
+            .toList();
         if (installments.isEmpty()) {
-            throw new IllegalStateException("No installment records found for receipt: " + request.receiptNumber());
+            throw new IllegalStateException("No active un-refunded installment records found for receipt: " + request.receiptNumber());
         }
 
         BigDecimal refundAmount = installments.stream()
@@ -218,6 +228,20 @@ public class FeeRefundService {
             throw new IllegalStateException("Only PENDING refund requests can be approved");
         }
 
+        // Client Rule #1 & Decision #6: Block CASH refund payout for ALL refunds
+        if ("CASH".equalsIgnoreCase(request.paymentMode())) {
+            throw new IllegalStateException(
+                "Refund payout in CASH mode is not permitted. Please select UPI, Bank Transfer, Cheque, or Demand Draft.");
+        }
+        if (request.transactionReference() == null || request.transactionReference().isBlank()) {
+            throw new IllegalStateException(
+                "Transaction reference (UTR / Cheque / DD number) is required for refund approval.");
+        }
+
+        // Decision #9 & Cheque Clearance Guardrail: Enforce Settlement-First / Clearance-First before payout
+        receiptRepository.findByReceiptNumber(refund.getOriginalReceiptNumber())
+            .ifPresent(FeeRefundService::assertReceiptEligibleForRefundPayout);
+
         LocalDate paymentDate = request.paymentDate() != null ? request.paymentDate() : LocalDate.now();
         String refundNumber = unifiedReceiptService.generateRefundNumber(paymentDate.getYear());
         Instant now = Instant.now();
@@ -268,6 +292,12 @@ public class FeeRefundService {
                         "Refund not found: " + obRequest.getEntityId()));
 
         if ("PAID".equals(internalStatus)) {
+            if ("APPROVED".equals(refund.getStatus())) {
+                return; // Idempotent webhook replay guard
+            }
+            receiptRepository.findByReceiptNumber(refund.getOriginalReceiptNumber())
+                    .ifPresent(FeeRefundService::assertReceiptEligibleForRefundPayout);
+
             LocalDate paymentDate = obRequest.getOnebookPaidDate() != null
                     ? obRequest.getOnebookPaidDate() : LocalDate.now();
             // Reuse the number already generated and sent to OneBook as invoiceNumber at push
@@ -373,13 +403,40 @@ public class FeeRefundService {
         return new PageImpl<>(content, pageable, page.getTotalElements());
     }
 
+    /**
+     * Shared Decision #9 & Cheque Clearance guardrail used by both manual refund approval
+     * and OneBook refund transmission.
+     */
+    public static void assertReceiptEligibleForRefundPayout(PaymentReceipt orig) {
+        if (orig == null) {
+            return;
+        }
+        if ("CASH".equals(orig.getPaymentMode())
+                && !"SETTLED".equals(orig.getSettlementStatus())
+                && !"BANK_DEPOSITED".equals(orig.getSettlementStatus())
+                && !"NOT_APPLICABLE".equals(orig.getSettlementStatus())) {
+            throw new IllegalStateException(
+                "Cannot approve refund yet: the original Cash receipt (" + orig.getReceiptNumber()
+                + ") is currently " + orig.getSettlementStatus()
+                + " and must be acknowledged as SETTLED by Accounts before disbursing a refund.");
+        }
+        if (("CHEQUE".equals(orig.getPaymentMode()) || "DEMAND_DRAFT".equals(orig.getPaymentMode()))
+                && !"CLEARED".equals(orig.getInstrumentStatus())
+                && !"NOT_APPLICABLE".equals(orig.getInstrumentStatus())) {
+            throw new IllegalStateException(
+                "Cannot approve refund yet: the original " + orig.getPaymentMode() + " receipt (" + orig.getReceiptNumber()
+                + ") must be deposited in the bank and marked CLEARED before disbursing a refund (current: "
+                + orig.getInstrumentStatus() + ").");
+        }
+    }
+
     private FeeRefundSummaryResponse toSummaryResponse(FeeRefund r) {
-        // For PENDING refunds paymentMode is null; pre-fill with the original receipt's
-        // payment mode so the approval form can default to it.
+        var origReceiptOpt = receiptRepository.findByReceiptNumber(r.getOriginalReceiptNumber());
+        // For PENDING refunds paymentMode is null; pre-fill with original mode ONLY when not CASH
+        // (Client Rule #1 prohibits CASH refund payouts).
+        String origMode = origReceiptOpt.map(PaymentReceipt::getPaymentMode).orElse(null);
         String effectivePaymentMode = r.getPaymentMode() != null ? r.getPaymentMode()
-            : receiptRepository.findByReceiptNumber(r.getOriginalReceiptNumber())
-                .map(PaymentReceipt::getPaymentMode)
-                .orElse(null);
+            : ("CASH".equalsIgnoreCase(origMode) ? null : origMode);
         String entityType = r.getEntityType() != null ? r.getEntityType() : "STUDENT";
         AcademicYear academicYear = "ENQUIRY".equals(entityType)
             ? (r.getEnquiryId() != null ? enquiryRepository.findById(r.getEnquiryId()).map(Enquiry::getAcademicYear).orElse(null) : null)
@@ -401,6 +458,8 @@ public class FeeRefundService {
             r.getTransactionReference(),
             r.getApprovedBy(),
             r.getApprovedAt() != null ? r.getApprovedAt().toString() : null,
-            r.getRejectionReason());
+            r.getRejectionReason(),
+            origReceiptOpt.map(PaymentReceipt::getSettlementStatus).orElse(null),
+            origReceiptOpt.map(PaymentReceipt::getInstrumentStatus).orElse(null));
     }
 }

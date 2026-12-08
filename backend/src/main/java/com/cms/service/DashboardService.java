@@ -116,7 +116,7 @@ public class DashboardService {
         long totalLabs = labRepository.count();
         long totalEquipment = equipmentRepository.count();
         long totalExaminations = examinationRepository.count();
-        long totalFeePayments = paymentReceiptRepository.count();
+        long totalFeePayments = paymentReceiptRepository.countRealizedReceipts();
         long totalMaintenanceRequests = maintenanceRequestRepository.count();
         long totalAttendanceRecords = attendanceRepository.count();
 
@@ -264,8 +264,8 @@ public class DashboardService {
         YearMonth current = YearMonth.now();
         LocalDate start = current.atDay(1);
         LocalDate end = LocalDate.now();
-        return paymentReceiptRepository.findByPaymentDateBetween(start, end).stream()
-            .map(com.cms.model.PaymentReceipt::getAmountPaid)
+        return paymentReceiptRepository.sumAmountByYearMonth(start, end).stream()
+            .map(row -> row[2] != null ? new BigDecimal(row[2].toString()) : BigDecimal.ZERO)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
@@ -293,8 +293,9 @@ public class DashboardService {
         // Total admissions (enrollment records)
         long totalAdmissions = admissionRepository.count();
 
-        // Fee collected today from enquiry payments
+        // Fee collected today from non-refunded enquiry payments
         BigDecimal feeCollectedToday = enquiryPaymentRepository.findByPaymentDate(today).stream()
+            .filter(p -> p.getRefundedAt() == null)
             .map(EnquiryPayment::getAmountPaid)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
 

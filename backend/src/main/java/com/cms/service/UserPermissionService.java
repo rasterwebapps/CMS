@@ -40,6 +40,7 @@ public class UserPermissionService {
 
     private Set<String> loadPermissions(String keycloakUsername) {
         return appUserRepository.findByKeycloakUsername(keycloakUsername)
+            .filter(AppUser::isActive)
             .map(AppUser::getAppRole)
             .map(role -> role.getPermissions().stream()
                 .map(p -> p.getCode())
@@ -57,6 +58,7 @@ public class UserPermissionService {
      */
     public boolean isSystemRole(String keycloakUsername) {
         return appUserRepository.findByKeycloakUsername(keycloakUsername)
+            .filter(AppUser::isActive)
             .map(AppUser::getAppRole)
             .map(role -> role != null && role.isSystemRole())
             .orElse(false);

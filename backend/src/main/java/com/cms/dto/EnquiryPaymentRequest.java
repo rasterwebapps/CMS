@@ -7,12 +7,13 @@ import com.cms.model.enums.PaymentMode;
 import com.cms.validation.TransactionReferenceRequired;
 
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Positive;
 
 @TransactionReferenceRequired
 public record EnquiryPaymentRequest(
     @NotNull @Positive BigDecimal amountPaid,
-    @NotNull LocalDate paymentDate,
+    @NotNull @PastOrPresent(message = "Payment date cannot be in the future") LocalDate paymentDate,
     @NotNull PaymentMode paymentMode,
     String transactionReference,
     String remarks,

@@ -24,8 +24,8 @@ export interface ReceiptPrintData {
   paymentMode: string;
   transactionReference?: string | null;
   installmentBreakdown: Array<{ installmentLabel: string; amountApplied: number }>;
-  /** Determines "towards" label: TUITION_AND_HOSTEL → "Tuition Fees And Hostel Fees", TUITION_ONLY → "Tuition Fees" */
-  feeCategory?: 'TUITION_ONLY' | 'TUITION_AND_HOSTEL' | null;
+  /** Determines "towards" label: TUITION_AND_HOSTEL → "Tuition Fees And Hostel Fees", TUITION_ONLY → "Tuition Fees", LATE_FEE → "Late Fee Penalty" */
+  feeCategory?: 'TUITION_ONLY' | 'TUITION_AND_HOSTEL' | 'LATE_FEE' | null;
   /** Full name of the staff member who actually collected this payment (for the digital signature
    *  block) — never the current viewer's name. Null/absent when not recorded (legacy receipts),
    *  in which case the signature block omits the name line entirely rather than guessing. */
@@ -36,6 +36,15 @@ export interface ReceiptPrintData {
   /** Moment the receipt record was created (ISO instant) — used only to print the payment's
    *  clock-time in IST next to the date; paymentDate itself has no time component. */
   createdAt?: string | null;
+  /** Decision #4: Physical instrument clearance status — prints "Pending Clearance / Subject to Realization"
+   *  for uncleared Cheques/DDs or "CHEQUE BOUNCED — PAYMENT REVERSED" for dishonoured instruments. */
+  instrumentStatus?: string | null;
+  instrumentBankName?: string | null;
+  bounceReason?: string | null;
+  bankReturnMemoRef?: string | null;
+  /** Dual-date traceability for cleared Cheque/DD receipts */
+  acknowledgmentNumber?: string | null;
+  submittedDate?: string | null;
 }
 
 /** Shown under the processing user's name on both the Fee Receipt and Refund Voucher. */
@@ -181,6 +190,28 @@ function buildReceiptCss(): string {
   .for-college { font-size: 11.5px; font-weight: 800; letter-spacing: 0.4px; }
   .digital-sig-name { font-size: 10.5px; font-weight: 700; margin-top: 16px; color: #1a237e; }
   .digital-sig-msg { font-size: 7px; font-style: italic; line-height: 1.3; color: #555; margin-top: 2px; }
+  .instrument-stamp {
+    align-self: center;
+    padding: 4px 10px;
+    border-radius: 3px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    text-align: center;
+    line-height: 1.3;
+    max-width: 210px;
+  }
+  .instrument-stamp--pending {
+    border: 1.5px dashed #b45309;
+    color: #92400e;
+    background: #fffbeb;
+  }
+  .instrument-stamp--bounced {
+    border: 1.5px solid #b91c1c;
+    color: #991b1b;
+    background: #fef2f2;
+  }
   .fill-label--mid { padding-left: 18px; flex-shrink: 0; }
   `;
 }
@@ -200,7 +231,9 @@ function buildReceiptBodyHtml(data: ReceiptPrintData): string {
     ? 'Tuition Fees And Hostel Fees'
     : data.feeCategory === 'TUITION_ONLY'
       ? 'Tuition Fees'
-      : data.installmentBreakdown.length
+      : data.feeCategory === 'LATE_FEE'
+        ? 'Late Fee Penalty'
+        : data.installmentBreakdown.length
         ? data.installmentBreakdown
             .map(s => `${s.installmentLabel} (${formatCurrency(s.amountApplied, 'en-IN', '₹', 'INR', '1.0-0')})`)
             .join(', ')
@@ -224,12 +257,24 @@ function buildReceiptBodyHtml(data: ReceiptPrintData): string {
     </div>`
     : '';
 
-  const refRow = data.transactionReference
+  const ackTrace = data.acknowledgmentNumber
+    ? ` · Ack: ${data.acknowledgmentNumber}${data.submittedDate ? ` (Submitted: ${data.submittedDate})` : ''}`
+    : '';
+  const refText = data.transactionReference
+    ? `${data.transactionReference}${data.instrumentBankName ? ` (${data.instrumentBankName})` : ''}${ackTrace}`
+    : ackTrace.replace(/^ · /, '');
+  const refRow = refText
     ? `<div class="fill-row">
       <span class="fill-label">Ref. No.</span>
-      <span class="fill-blank"><span class="fill-value">${data.transactionReference}</span></span>
+      <span class="fill-blank"><span class="fill-value">${refText}</span></span>
     </div>`
     : '';
+
+  const instrumentStampHtml = data.instrumentStatus === 'PENDING_CLEARANCE'
+    ? `<div class="instrument-stamp instrument-stamp--pending">Pending Clearance<br/>Subject to Realization</div>`
+    : data.instrumentStatus === 'BOUNCED'
+      ? `<div class="instrument-stamp instrument-stamp--bounced">Cheque Bounced<br/>Payment Reversed${data.bankReturnMemoRef ? `<br/>Memo: ${data.bankReturnMemoRef}` : ''}</div>`
+      : '';
 
   return `
 <div class="receipt-page">
@@ -278,6 +323,7 @@ function buildReceiptBodyHtml(data: ReceiptPrintData): string {
           <div class="amount-label">Amount</div>
           <div class="amount-value">${formattedAmount} /-</div>
         </div>
+        ${instrumentStampHtml}
         ${buildDigitalSignatureBlock('SKS COLLEGE OF NURSING', data.signedByName, data.signedByRole)}
       </div>
     </div>
@@ -751,6 +797,382 @@ export async function downloadRefundVoucher(data: RefundVoucherData): Promise<vo
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = `Refund-${data.refundNumber}.pdf`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  setTimeout(() => URL.revokeObjectURL(url), 5_000);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CHEQUE DISHONOUR / BOUNCE REVERSAL MEMO — printed for CHEQUE_BOUNCE entries
+// ══════════════════════════════════════════════════════════════════════════════
+
+export interface ChequeBounceMemoData {
+  bounceNumber: string;
+  originalReceiptNumber: string;
+  payerName: string;
+  payerIdentifier?: string | null;
+  admissionNumber?: string | null;
+  programName?: string | null;
+  bouncedAmount: number;
+  bounceDate: string;
+  paymentMode?: string | null;
+  chequeNumber?: string | null;
+  instrumentBankName?: string | null;
+  bankReturnMemoRef?: string | null;
+  bounceReason?: string | null;
+  installmentsCovered?: string | null;
+  signedByName?: string | null;
+  signedByRole?: string | null;
+  createdAt?: string | null;
+}
+
+function buildBounceMemoBodyHtml(data: ChequeBounceMemoData): string {
+  const amountWords = numberToWords(data.bouncedAmount);
+  const formattedDate = new Date(data.bounceDate + 'T00:00:00').toLocaleDateString('en-IN', {
+    day: '2-digit', month: 'long', year: 'numeric',
+  });
+  const formattedTime = formatIstTime(data.createdAt);
+  const formattedAmount = formatCurrency(data.bouncedAmount, 'en-IN', '₹', 'INR', '1.0-0');
+  const instrumentText = [
+    data.paymentMode ? getPaymentModeLabel(data.paymentMode) : 'Cheque',
+    data.chequeNumber ? `#${data.chequeNumber}` : '',
+    data.instrumentBankName ? `(${data.instrumentBankName})` : '',
+  ].filter(Boolean).join(' ');
+
+  const rollNoInline = data.payerIdentifier
+    ? `<span class="fill-label fill-label--mid">Roll No.</span>
+      <span class="fill-blank"><span class="fill-value">${data.payerIdentifier}</span></span>`
+    : '';
+  const courseRow = data.programName
+    ? `<div class="fill-row">
+      <span class="fill-label">Course</span>
+      <span class="fill-blank"><span class="fill-value">${data.programName}</span></span>
+    </div>`
+    : '';
+  const memoRefRow = data.bankReturnMemoRef
+    ? `<div class="fill-row">
+      <span class="fill-label">Bank Return Memo</span>
+      <span class="fill-blank"><span class="fill-value">${data.bankReturnMemoRef}</span></span>
+    </div>`
+    : '';
+  const towardsRow = data.installmentsCovered
+    ? `<div class="fill-row">
+      <span class="fill-label">Restored Dues</span>
+      <span class="fill-blank"><span class="fill-value">${data.installmentsCovered}</span></span>
+    </div>`
+    : '';
+
+  return `
+<div class="receipt-page">
+<div class="receipt" style="border-color:#b91c1c;">
+
+  <div class="header" style="border-bottom-color:#b91c1c;">
+    <img class="header-img" src="${SKS_HEADER_DATA_URL}" alt="SKS College Of Nursing" />
+  </div>
+
+  <div class="meta-row" style="border-bottom-color:#fecaca;">
+    <div class="receipt-no">Ref. <strong>${data.bounceNumber}</strong></div>
+    <div class="doc-title" style="color:#b91c1c;">CHEQUE DISHONOUR MEMO</div>
+    <div class="meta-date">Date : ${formattedDate}${formattedTime ? `, ${formattedTime}` : ''}</div>
+  </div>
+
+  <div class="body">
+    <div class="fill-row">
+      <span class="fill-label">Original Receipt No.</span>
+      <span class="fill-blank"><span class="fill-value">${data.originalReceiptNumber}</span></span>
+      ${rollNoInline}
+    </div>
+    <div class="fill-row">
+      <span class="fill-label">Student Name</span>
+      <span class="fill-blank"><span class="fill-value">${data.payerName}</span></span>
+    </div>
+    ${courseRow}
+    <div class="fill-row">
+      <span class="fill-label">Dishonoured Instrument</span>
+      <span class="fill-blank"><span class="fill-value">${instrumentText}</span></span>
+    </div>
+    <div class="fill-row">
+      <span class="fill-label">Amount Reversed (Rupees)</span>
+      <span class="fill-blank"><span class="fill-value">${amountWords}</span></span>
+    </div>
+    ${towardsRow}
+    ${memoRefRow}
+    <div class="fill-row">
+      <span class="fill-label">Dishonour Reason</span>
+      <span class="fill-blank"><span class="reason-value">${data.bounceReason || 'Instrument dishonoured by bank — fee balance restored'}</span></span>
+    </div>
+  </div>
+
+  <div class="footer-area">
+    <div class="footer-divider" style="border-top-color:#b91c1c;"></div>
+    <div class="footer-content">
+      <div class="footer">
+        <div class="amount-box" style="border-color:#b91c1c;">
+          <div class="amount-label" style="color:#b91c1c;">Amount Reversed</div>
+          <div class="amount-value" style="color:#b91c1c;">${formattedAmount} /-</div>
+        </div>
+        ${buildDigitalSignatureBlock('SKS COLLEGE OF NURSING', data.signedByName, data.signedByRole)}
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>`;
+}
+
+async function generateBounceMemoPdfBlob(data: ChequeBounceMemoData): Promise<Blob> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const h2p: (...args: unknown[]) => any = await import('html2pdf.js').then(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (m: any) => m.default ?? m,
+  );
+
+  const container = document.createElement('div');
+  container.style.cssText =
+    'position:fixed;left:0;top:0;width:200mm;height:138mm;background:#fff;' +
+    'overflow:hidden;pointer-events:none;z-index:-9999;';
+  container.setAttribute('aria-hidden', 'true');
+  container.innerHTML = `<style>${buildRefundVoucherCss()}</style>${buildBounceMemoBodyHtml(data)}`;
+  document.body.appendChild(container);
+
+  const captureEl = container.querySelector<HTMLElement>('.receipt-page');
+  if (!captureEl) {
+    document.body.removeChild(container);
+    throw new Error('Dishonour memo element not found for PDF generation');
+  }
+
+  const rect = captureEl.getBoundingClientRect();
+  const captureWidth  = Math.ceil(rect.width);
+  const captureHeight = Math.min(Math.ceil(rect.height), Math.round(138 * 3.7795));
+
+  const opt = {
+    margin: [5, 5, 5, 5],
+    filename: `BounceMemo-${data.originalReceiptNumber}.pdf`,
+    image: { type: 'jpeg' as const, quality: 0.99 },
+    html2canvas: {
+      scale: 2,
+      useCORS: true,
+      logging: false,
+      scrollX: 0,
+      scrollY: 0,
+      width: captureWidth,
+      height: captureHeight,
+      windowWidth: captureWidth,
+      windowHeight: captureHeight,
+    },
+    jsPDF: { unit: 'mm' as const, format: 'a5', orientation: 'landscape' as const },
+    pagebreak: { mode: [] as string[] },
+  };
+
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return await h2p().set(opt).from(captureEl).toPdf().get('pdf').then((pdf: any) => {
+      const pages = pdf.internal.getNumberOfPages();
+      for (let i = pages; i > 1; i--) pdf.deletePage(i);
+      pdf.viewerPreferences({ PrintScaling: 'None' });
+      return pdf.output('blob') as Blob;
+    });
+  } finally {
+    document.body.removeChild(container);
+  }
+}
+
+/** Opens the cheque dishonour / bounce reversal memo PDF in a new browser tab. */
+export async function printChequeBounceMemo(data: ChequeBounceMemoData): Promise<void> {
+  const blob = await generateBounceMemoPdfBlob(data);
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, '_blank');
+  if (!win) {
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `BounceMemo-${data.originalReceiptNumber}.pdf`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Saves the cheque dishonour / bounce reversal memo as a .pdf file. */
+export async function downloadChequeBounceMemo(data: ChequeBounceMemoData): Promise<void> {
+  const blob = await generateBounceMemoPdfBlob(data);
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `BounceMemo-${data.originalReceiptNumber}.pdf`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  setTimeout(() => URL.revokeObjectURL(url), 5_000);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// PROVISIONAL INSTRUMENT ACKNOWLEDGMENT SLIP (ACK-YYYY-NNNNN)
+// Issued at counter for Cheque / DD submissions prior to bank realization.
+// Explicitly marked: NOT AN OFFICIAL FEE RECEIPT.
+// ══════════════════════════════════════════════════════════════════════════════
+
+export interface InstrumentAckSlipData {
+  acknowledgmentNumber: string;
+  studentName: string;
+  rollNumber?: string | null;
+  programName?: string | null;
+  instrumentType: 'CHEQUE' | 'DEMAND_DRAFT' | string;
+  instrumentNumber: string;
+  bankName: string;
+  branchName?: string | null;
+  instrumentDate: string;
+  drawerName: string;
+  amount: number;
+  submittedDate: string;
+  collectedBy?: string | null;
+  remarks?: string | null;
+}
+
+function buildAckSlipHtml(data: InstrumentAckSlipData): string {
+  const modeLabel = data.instrumentType === 'DEMAND_DRAFT' ? 'Demand Draft (DD)' : 'Cheque';
+  const amountFmt = formatCurrency(data.amount, 'en-IN', '₹', 'INR', '1.2-2');
+  const words = numberToWords(Math.round(Math.abs(data.amount)));
+  const esc = (v?: string | null) =>
+    (v ?? '—').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  return `
+    <div class="receipt-page" style="width:198mm;padding:7mm 9mm;font-family:Arial,sans-serif;color:#0f172a;background:#fff;border:1.5px solid #d97706;border-radius:4px;box-sizing:border-box;">
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #d97706;padding-bottom:6px;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img src="${SKS_LOGO_DATA_URL}" alt="Logo" style="height:40px;width:40px;object-fit:contain;" />
+          <div>
+            <div style="font-size:14px;font-weight:800;letter-spacing:0.3px;">SKS COLLEGE OF NURSING</div>
+            <div style="font-size:10px;color:#475569;">PROVISIONAL INSTRUMENT ACKNOWLEDGMENT SLIP</div>
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:12px;font-weight:800;font-family:monospace;color:#b45309;">${esc(data.acknowledgmentNumber)}</div>
+          <div style="font-size:10px;color:#475569;">Submitted: ${esc(data.submittedDate)}</div>
+        </div>
+      </div>
+
+      <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:4px;padding:6px 10px;margin-bottom:9px;font-size:10px;color:#92400e;font-weight:700;text-align:center;">
+        PROVISIONAL ACKNOWLEDGMENT ONLY — NOT AN OFFICIAL FEE RECEIPT.<br/>
+        <span style="font-weight:400;">Fee will be marked PAID and Official Receipt (RCP-YYYY-NNNNN) will be generated automatically upon bank realization.</span>
+      </div>
+
+      <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:8px;">
+        <tr>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;width:22%;background:#f8fafc;font-weight:700;">Student Name</td>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;width:28%;">${esc(data.studentName)}</td>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;width:22%;background:#f8fafc;font-weight:700;">Roll No. / Program</td>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;width:28%;">${esc(data.rollNumber)} ${data.programName ? '· ' + esc(data.programName) : ''}</td>
+        </tr>
+        <tr>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;">Instrument Type</td>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;">${esc(modeLabel)}</td>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;">${esc(modeLabel)} Number</td>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;font-family:monospace;font-weight:700;">${esc(data.instrumentNumber)}</td>
+        </tr>
+        <tr>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;">Issuing Bank</td>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;">${esc(data.bankName)}${data.branchName ? ' (' + esc(data.branchName) + ')' : ''}</td>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;">Instrument Date</td>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;">${esc(data.instrumentDate)}</td>
+        </tr>
+        <tr>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;">Drawer Name</td>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;">${esc(data.drawerName)}</td>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;">Instrument Amount</td>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;font-size:13px;font-weight:800;color:#b45309;">${amountFmt}</td>
+        </tr>
+        <tr>
+          <td style="padding:4px 6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;">Amount in Words</td>
+          <td colspan="3" style="padding:4px 6px;border:1px solid #cbd5e1;font-style:italic;">Rupees ${esc(words)} Only</td>
+        </tr>
+      </table>
+
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:12px;font-size:10px;color:#475569;">
+        <div>
+          ${data.remarks ? '<div><strong>Remarks:</strong> ' + esc(data.remarks) + '</div>' : ''}
+          <div>Status: <strong>Subject to Bank Realization</strong></div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-weight:700;color:#0f172a;">Received By: ${esc(data.collectedBy)}</div>
+          <div>Authorized Counter Signatory</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function generateAckSlipPdfBlob(data: InstrumentAckSlipData): Promise<Blob> {
+  const html2pdfMod = await import('html2pdf.js');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const h2p: any = (html2pdfMod as any).default ?? html2pdfMod;
+
+  const container = document.createElement('div');
+  container.style.position = 'fixed';
+  container.style.left = '-9999px';
+  container.style.top = '0';
+  container.innerHTML = buildAckSlipHtml(data);
+  document.body.appendChild(container);
+
+  const captureEl = container.querySelector<HTMLElement>('.receipt-page');
+  if (!captureEl) {
+    document.body.removeChild(container);
+    throw new Error('Acknowledgment slip element not found for PDF generation');
+  }
+
+  const rect = captureEl.getBoundingClientRect();
+  const opt = {
+    margin: [5, 5, 5, 5],
+    filename: `AckSlip-${data.acknowledgmentNumber}.pdf`,
+    image: { type: 'jpeg' as const, quality: 0.99 },
+    html2canvas: {
+      scale: 2,
+      useCORS: true,
+      logging: false,
+      scrollX: 0,
+      scrollY: 0,
+      width: Math.ceil(rect.width),
+      height: Math.min(Math.ceil(rect.height), Math.round(138 * 3.7795)),
+    },
+    jsPDF: { unit: 'mm' as const, format: 'a5', orientation: 'landscape' as const },
+    pagebreak: { mode: [] as string[] },
+  };
+
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return await h2p().set(opt).from(captureEl).toPdf().get('pdf').then((pdf: any) => {
+      const pages = pdf.internal.getNumberOfPages();
+      for (let i = pages; i > 1; i--) pdf.deletePage(i);
+      pdf.viewerPreferences({ PrintScaling: 'None' });
+      return pdf.output('blob') as Blob;
+    });
+  } finally {
+    document.body.removeChild(container);
+  }
+}
+
+export async function printInstrumentAckSlip(data: InstrumentAckSlipData): Promise<void> {
+  const blob = await generateAckSlipPdfBlob(data);
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, '_blank');
+  if (!win) {
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `AckSlip-${data.acknowledgmentNumber}.pdf`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export async function downloadInstrumentAckSlip(data: InstrumentAckSlipData): Promise<void> {
+  const blob = await generateAckSlipPdfBlob(data);
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `AckSlip-${data.acknowledgmentNumber}.pdf`;
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);

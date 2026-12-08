@@ -26,5 +26,21 @@ public record FeeRefundSummaryResponse(
     String approvedBy,
     String approvedAt,            // ISO-8601 instant string
     // Set on REJECTED
-    String rejectionReason
-) {}
+    String rejectionReason,
+    // Settlement & instrument clearance guardrails for the Refunds UI
+    String originalReceiptSettlementStatus,
+    String originalInstrumentStatus
+) {
+    public FeeRefundSummaryResponse(
+            Long id, String originalReceiptNumber, String entityType, String studentName,
+            String rollNumber, String admissionNumber, String programName,
+            Long academicYearId, String academicYearName, BigDecimal refundAmount,
+            String reason, String requestedBy, String requestedAt, String status, String source,
+            String refundNumber, String paymentMode, String paymentDate, String transactionReference,
+            String approvedBy, String approvedAt, String rejectionReason) {
+        this(id, originalReceiptNumber, entityType, studentName, rollNumber, admissionNumber, programName,
+            academicYearId, academicYearName, refundAmount, reason, requestedBy, requestedAt, status, source,
+            refundNumber, paymentMode, paymentDate, transactionReference, approvedBy, approvedAt, rejectionReason,
+            null, null);
+    }
+}

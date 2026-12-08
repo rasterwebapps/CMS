@@ -1,6 +1,22 @@
-# Cash & Cheque Collection Settlement — Master Specification & Project Plan (Updated 2026-11-24)
+# Cash & Cheque Collection Settlement — Master Specification & Project Plan (Updated 2026-11-25)
 
-> **Reference Context**: This permanent reference document in `docs/` consolidates the earlier discussion in [`docs/cms_cash_collection_flow.md`](file:///Users/sankarm/Projects/oneCMS/CMS/docs/cms_cash_collection_flow.md), the **2026-11-07** architecture & refund review, and the **2026-11-24 Client Rules, Student Cheque Failure Reversal & Cashier Mid-Shift Drawer Handover Plan**.
+> **Reference Context**: This permanent reference document in `docs/` consolidates the earlier discussion in [`docs/cms_cash_collection_flow.md`](file:///Users/sankarm/Projects/oneCMS/CMS/docs/cms_cash_collection_flow.md), the **2026-11-07** architecture & refund review, the **2026-11-24** client rules & drawer handover design, and the **2026-11-25 Locked-In Design Sign-Off**.
+
+---
+
+## 0. Locked-In Design Decisions (2026-11-25 Sign-Off)
+
+| # | Design Area | Final Locked-In Decision |
+| :--- | :--- | :--- |
+| **1** | **Collector Unblock Timing** | Unblock **ONLY after Accounts Team acknowledges receipt (`SETTLED`)**; use the 24-hour `collegeadmin` Override for rare morning transit delays. |
+| **2** | **Transit Runner Handover** | **Hybrid**: Collector records Runner Name, Role (`CLERK` / `DRIVER` / `SECURITY`), Mobile #, and Pouch Seal #, and prints a 2-part signed Handover Slip (plus optional OTP if the Runner has a OneCMS login). |
+| **3** | **College Admin Emergency Override Guardrails** | **24-hour expiry** + **No back-to-back override** (must settle pending batch before another override can be granted) + **Configurable exposure cap in System Settings (default ₹50,000)**. |
+| **4** | **Student Cheque Receipt Timing** | Generate official Receipt `RCP-YYYY-NNNNN` immediately on `StudentFeeDetailComponent` (marked **`Pending Clearance / Subject to Realization`**), and auto-reverse the student's `FeeInstallment` rows if Accounts marks the cheque **`BOUNCED`**. |
+| **5** | **Accounts Cash Discrepancy Handling** | **Reject the entire batch** with discrepancy remarks so the cashier must resolve/recount and resubmit (cashier remains blocked until exact amount is settled). |
+| **6** | **Refund Payout Modes (Client Rule #1)** | Block **`CASH`** refund payout for **ALL refunds** (both system `AUTO_EXCESS` and staff `MANUAL` refunds) — every refund must use `UPI`, `BANK_TRANSFER`, `CHEQUE`, `DEMAND_DRAFT`, or `OneBook`. |
+| **7** | **Physical Instrument Scope & Enquiry Modes (Client Rule #2)** | Pre-Enrollment (`ENQUIRY`) allows **`CASH` or `UPI` only**. Admitted Students allow all modes; **`CASH`, `CHEQUE`, and `DEMAND_DRAFT`** are tracked in the physical settlement pouch & bank deposit flow. |
+| **8** | **Student Cheque Bounce Penalty** | Restore the student's exact unpaid fee balance **only** (no automatic bounce penalty fee; staff can add any bank charge separately if needed). |
+| **9** | **Same-Day Refund Request on `UNSETTLED` Cash Receipt** | **Allow raising the `PENDING` refund request** immediately (e.g., 10:45 AM receipt $\rightarrow$ 11:30 AM refund request); the receipt is **still included 100% intact** in the cashier's evening Cash Settlement batch, and **Refund Approval/Payout stays strictly LOCKED** (`Awaiting Cash Settlement`) until Accounts acknowledges the batch (`SETTLED`). |
 
 ---
 

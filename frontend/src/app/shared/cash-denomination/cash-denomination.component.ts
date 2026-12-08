@@ -17,6 +17,7 @@ const ALL = [...NOTES, ...COINS];
 export class CashDenominationComponent implements OnChanges {
   @Input({ required: true }) expectedAmount!: number;
   @Output() readonly validChange = new EventEmitter<boolean>();
+  @Output() readonly countsChange = new EventEmitter<Record<number, number>>();
 
   protected readonly notes = NOTES;
   protected readonly coins = COINS;
@@ -32,9 +33,20 @@ export class CashDenominationComponent implements OnChanges {
 
   ngOnChanges(): void {
     this.validChange.emit(this.isValid);
+    this.countsChange.emit(this.snapshotCounts());
   }
 
   protected onCountChange(): void {
     this.validChange.emit(this.isValid);
+    this.countsChange.emit(this.snapshotCounts());
+  }
+
+  private snapshotCounts(): Record<number, number> {
+    const out: Record<number, number> = {};
+    for (const d of ALL) {
+      const n = Math.max(0, Math.floor(this.counts[d] || 0));
+      if (n > 0) out[d] = n;
+    }
+    return out;
   }
 }

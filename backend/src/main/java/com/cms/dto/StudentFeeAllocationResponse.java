@@ -25,8 +25,40 @@ public record StudentFeeAllocationResponse(
     String finalizedBy,
     List<InstallmentFeeDetail> installmentFees,
     Instant createdAt,
-    Instant updatedAt
+    Instant updatedAt,
+    String admissionCategory,
+    String admissionNumber,
+    String academicYearName,
+    BigDecimal pendingClearanceAmount
 ) {
+    public StudentFeeAllocationResponse(Long id, Long studentId, String studentName, String rollNumber,
+                                        Long programId, String programName, BigDecimal totalFee,
+                                        BigDecimal discountAmount, String discountReason,
+                                        Long scholarshipApplicationId, BigDecimal scholarshipDiscountAmount,
+                                        String scholarshipDiscountReason, BigDecimal agentCommission,
+                                        BigDecimal netFee, String status, Instant finalizedAt,
+                                        String finalizedBy, List<InstallmentFeeDetail> installmentFees,
+                                        Instant createdAt, Instant updatedAt,
+                                        String admissionCategory, String admissionNumber, String academicYearName) {
+        this(id, studentId, studentName, rollNumber, programId, programName, totalFee, discountAmount,
+            discountReason, scholarshipApplicationId, scholarshipDiscountAmount, scholarshipDiscountReason,
+            agentCommission, netFee, status, finalizedAt, finalizedBy, installmentFees, createdAt, updatedAt,
+            admissionCategory, admissionNumber, academicYearName, BigDecimal.ZERO);
+    }
+    public StudentFeeAllocationResponse(Long id, Long studentId, String studentName, String rollNumber,
+                                        Long programId, String programName, BigDecimal totalFee,
+                                        BigDecimal discountAmount, String discountReason,
+                                        Long scholarshipApplicationId, BigDecimal scholarshipDiscountAmount,
+                                        String scholarshipDiscountReason, BigDecimal agentCommission,
+                                        BigDecimal netFee, String status, Instant finalizedAt,
+                                        String finalizedBy, List<InstallmentFeeDetail> installmentFees,
+                                        Instant createdAt, Instant updatedAt) {
+        this(id, studentId, studentName, rollNumber, programId, programName, totalFee, discountAmount,
+            discountReason, scholarshipApplicationId, scholarshipDiscountAmount, scholarshipDiscountReason,
+            agentCommission, netFee, status, finalizedAt, finalizedBy, installmentFees, createdAt, updatedAt,
+            null, null, null);
+    }
+
     public StudentFeeAllocationResponse(Long id, Long studentId, String studentName, String rollNumber,
                                         Long programId, String programName, BigDecimal totalFee,
                                         BigDecimal discountAmount, String discountReason,
@@ -36,7 +68,7 @@ public record StudentFeeAllocationResponse(
                                         Instant createdAt, Instant updatedAt) {
         this(id, studentId, studentName, rollNumber, programId, programName, totalFee, discountAmount,
             discountReason, null, null, null, agentCommission, netFee, status, finalizedAt, finalizedBy,
-            installmentFees, createdAt, updatedAt);
+            installmentFees, createdAt, updatedAt, null, null, null);
     }
 
     public record InstallmentFeeDetail(

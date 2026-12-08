@@ -1,0 +1,171 @@
+<div class="cs-page">
+  <div class="cs-header">
+    <div>
+      <h1 class="cs-title">Verify <em>Settlements</em></h1>
+      <p class="cs-sub">Inspect incoming collector batches, verify physical cash &amp; cheques against declared totals, and acknowledge settlement to unblock collectors.</p>
+    </div>
+    <button type="button" class="cs-btn cs-btn--secondary cs-btn--sm" (click)="loadQueue()">
+      <mat-icon>refresh</mat-icon> Refresh
+    </button>
+  </div>
+
+  @if (!loading()) {
+    <!-- Pending Queue KPIs -->
+    <div class="cs-kpi-grid">
+      <div class="cs-kpi cs-kpi--warn">
+        <span class="cs-kpi__label">Awaiting Verification</span>
+        <strong class="cs-kpi__val">{{ pendingBatches().length }} Batches</strong>
+      </div>
+      <div class="cs-kpi">
+        <span class="cs-kpi__label">Pending Cash</span>
+        <strong class="cs-kpi__val">{{ pendingCashTotal() | inr }}</strong>
+      </div>
+      <div class="cs-kpi">
+        <span class="cs-kpi__label">Pending Cheques &amp; DDs</span>
+        <strong class="cs-kpi__val">{{ pendingInstrumentTotal() | inr }}</strong>
+      </div>
+      <div class="cs-kpi cs-kpi--accent">
+        <span class="cs-kpi__label">Total Pending Value</span>
+        <strong class="cs-kpi__val">{{ pendingGrandTotal() | inr }}</strong>
+      </div>
+    </div>
+
+    <!-- Filter Chips -->
+    <div class="cs-filters">
+      <button type="button" class="cs-chip" [class.cs-chip--active]="filter() === 'PENDING'" (click)="filter.set('PENDING')">
+        Awaiting Verification
+        @if (pendingBatches().length > 0) {
+          <span class="cs-pill cs-pill--amber">{{ pendingBatches().length }}</span>
+        }
+      </button>
+      <button type="button" class="cs-chip" [class.cs-chip--active]="filter() === 'SETTLED'" (click)="filter.set('SETTLED')">
+        Settled
+        @if (settledCount() > 0) {
+          <span class="cs-pill cs-pill--success">{{ settledCount() }}</span>
+        }
+      </button>
+      <button type="button" class="cs-chip" [class.cs-chip--active]="filter() === 'BANK_DEPOSITED'" (click)="filter.set('BANK_DEPOSITED')">
+        Bank Deposited
+        @if (bankDepositedCount() > 0) {
+          <span class="cs-pill cs-pill--success">{{ bankDepositedCount() }}</span>
+        }
+      </button>
+      <button type="button" class="cs-chip" [class.cs-chip--active]="filter() === 'REJECTED'" (click)="filter.set('REJECTED')">
+        Rejected
+        @if (rejectedCount() > 0) {
+          <span class="cs-pill cs-pill--red">{{ rejectedCount() }}</span>
+        }
+      </button>
+      <button type="button" class="cs-chip" [class.cs-chip--active]="filter() === 'ALL'" (click)="filter.set('ALL')">
+        All <span class="cs-pill">{{ batches().length }}</span>
+      </button>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="cs-loading"><mat-spinner diameter="34"></mat-spinner></div>
+  } @else {
+    <div class="cs-card">
+      <div class="cs-card-hdr">
+        <h3>Settlement Verification Queue ({{ filteredBatches().length }})</h3>
+        <div class="cs-inline-search" role="search">
+          <mat-icon class="cs-inline-search__icon" aria-hidden="true">search</mat-icon>
+          <input
+            type="text"
+            class="cs-inline-search__input"
+            [value]="searchQuery()"
+            (input)="onSearchInput($event)"
+            placeholder="Filter by batch, collector, seal or runner…"
+            aria-label="Filter settlement queue" />
+          @if (searchQuery()) {
+            <button
+              type="button"
+              class="cs-inline-search__clear"
+              aria-label="Clear search"
+              (click)="searchQuery.set('')">
+              <mat-icon>close</mat-icon>
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (filteredBatches().length === 0) {
+        <div class="cs-empty">
+          <mat-icon>verified_user</mat-icon>
+          <p>{{ searchQuery().trim() ? 'No settlement batches match your search.' : (filter() === 'PENDING' ? 'All caught up! No settlement batches are currently awaiting verification.' : 'No settlement batches found for this filter.') }}</p>
+        </div>
+      } @else {
+        <div class="cs-table-wrap">
+          <table class="cs-table">
+            <thead>
+              <tr>
+                <th>Batch No.</th>
+                <th>Collector</th>
+                <th>Date Range</th>
+                <th>Receipts</th>
+                <th class="right">Cash</th>
+                <th class="right">Cheque / DD</th>
+                <th class="right">Total</th>
+                <th>Seal / Runner</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (b of filteredBatches(); track b.id) {
+                <tr>
+                  <td>
+                    <strong class="cs-code">{{ b.settlementNumber }}</strong>
+                    @if (b.adminDirectSettlement) {
+                      <div><span class="cs-badge cs-badge--admin">Admin Direct</span></div>
+                    }
+                  </td>
+                  <td>
+                    {{ b.collectorName }}
+                    <div class="cs-muted">{{ b.collectionLocation.replaceAll('_', ' ') }}</div>
+                  </td>
+                  <td>{{ b.fromDate | appDate }} – {{ b.toDate | appDate }}</td>
+                  <td>{{ b.receiptCount }}</td>
+                  <td class="right">{{ b.totalCashAmount | inr }}</td>
+                  <td class="right">{{ (b.totalChequeAmount + b.totalDdAmount) | inr }}</td>
+                  <td class="right"><strong>{{ b.totalBatchAmount | inr }}</strong></td>
+                  <td>
+                    {{ b.pouchSealNumber || 'Direct' }}
+                    @if (b.courierName) { <div class="cs-muted">{{ b.courierName }}</div> }
+                  </td>
+                  <td>
+                    <span class="cs-badge cs-badge--{{ b.status.toLowerCase() }}">
+                      {{ b.status.replaceAll('_', ' ') }}
+                    </span>
+                  </td>
+                  <td>
+                    @if (canAcknowledge() && (b.status === 'PENDING_HANDOVER' || b.status === 'IN_TRANSIT')) {
+                      <button type="button" class="cs-btn cs-btn--primary cs-btn--sm" (click)="openBatchDetail(b.id)">
+                        Inspect &amp; Verify
+                      </button>
+                    } @else {
+                      <button type="button" class="cs-btn cs-btn--secondary cs-btn--sm" (click)="openBatchDetail(b.id)">
+                        View
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Accounts-Mode Verification Slide-Over Drawer -->
+  @if (selectedBatchDetail(); as detail) {
+    <app-batch-detail-drawer
+      [detail]="detail"
+      [mode]="canAcknowledge() ? 'accounts' : 'readonly'"
+      [canCreate]="false"
+      [canAcknowledge]="canAcknowledge()"
+      (closed)="selectedBatchDetail.set(null)"
+      (updated)="onBatchUpdated($event)" />
+  }
+</div>

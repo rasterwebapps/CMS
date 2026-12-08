@@ -129,8 +129,14 @@ export class AcademicYearFormComponent implements OnInit {
       return;
     }
     if (this.editingLocked()) {
+      const evenUnlocked = this.evenTermInstance()?.status !== 'LOCKED';
+      const evenBillingKeys = new Set(['evenDueDate', 'evenLateFeeType', 'evenLateFeeAmount', 'evenGraceDays']);
       for (const key of Object.keys(this.form.controls)) {
         if (key === 'seatAllocations') continue;
+        if (evenUnlocked && evenBillingKeys.has(key)) {
+          this.form.get(key)?.enable({ emitEvent: false });
+          continue;
+        }
         this.form.get(key)?.disable({ emitEvent: false });
       }
       this.seatAllocationArray.enable({ emitEvent: false });
@@ -269,9 +275,11 @@ export class AcademicYearFormComponent implements OnInit {
    * back to the default if the config row is missing, mirroring TermBillingScheduleService.
    */
   private loadAdvanceDaysConfig(): void {
-    this.settingsService.getByKey('fee.collection_advance_days').subscribe({
-      next: (config) => {
-        const parsed = Number(config.configValue);
+    this.settingsService.getPublicFlags().subscribe({
+      next: (flags) => {
+        const raw = flags['fee.collection_advance_days'];
+        if (raw === undefined) return;
+        const parsed = Number(raw);
         // Negative values would push "earliest allowed" past the term start, potentially
         // inverting the allowed range — clamp to 0, mirroring TermBillingScheduleService.
         if (!Number.isNaN(parsed)) {
@@ -358,8 +366,21 @@ export class AcademicYearFormComponent implements OnInit {
       })
     );
 
+    const raw = this.form.getRawValue();
+    const evenUnlockedWhileOddLocked = this.editingLocked() && this.evenTermInstance()?.status !== 'LOCKED';
+    const lockedTermPartialUpdates$ = evenUnlockedWhileOddLocked
+      ? this.academicYearService.createOrUpdateTermBillingSchedule({
+          academicYearId: this.academicYearId!,
+          termType:       'EVEN',
+          dueDate:        raw.evenDueDate,
+          lateFeeType:    raw.evenLateFeeType,
+          lateFeeAmount:  raw.evenLateFeeAmount,
+          graceDays:      raw.evenGraceDays,
+        }).pipe(switchMap(() => seatUpdates$))
+      : seatUpdates$;
+
     const save$ = this.editingLocked()
-      ? seatUpdates$
+      ? lockedTermPartialUpdates$
       : this.academicYearService.updateAcademicYearFull(this.academicYearId!, {
           name:      (this.form.value.name ?? '').trim(),
           startDate: this.form.value.startDate,

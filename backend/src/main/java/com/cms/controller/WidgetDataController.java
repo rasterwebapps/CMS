@@ -914,7 +914,8 @@ public class WidgetDataController {
             .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal collected = installments.stream()
-            .filter(p -> p.getPaymentDate() != null
+            .filter(p -> p.getRefundedAt() == null
+                      && p.getPaymentDate() != null
                       && !p.getPaymentDate().isBefore(nowStart)
                       && !p.getPaymentDate().isAfter(nowEnd))
             .map(FeeInstallment::getAmountPaid)
@@ -922,7 +923,8 @@ public class WidgetDataController {
             .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal lastMonth = installments.stream()
-            .filter(p -> p.getPaymentDate() != null
+            .filter(p -> p.getRefundedAt() == null
+                      && p.getPaymentDate() != null
                       && !p.getPaymentDate().isBefore(prevStart)
                       && !p.getPaymentDate().isAfter(prevEnd))
             .map(FeeInstallment::getAmountPaid)

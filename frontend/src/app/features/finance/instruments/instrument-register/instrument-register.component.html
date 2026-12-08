@@ -1,0 +1,356 @@
+<div class="inst-page">
+  <header class="inst-hdr">
+    <div>
+      <h1 class="inst-title">Cheques &amp; <em>Demand Drafts</em></h1>
+      <p class="inst-sub">
+        Deferred-realization register: fees are marked Paid and official receipts (<code>RCP-YYYY-NNNNN</code>) are generated only when cleared at bank.
+      </p>
+    </div>
+    <div class="inst-hdr-actions">
+      @if (canBankDeposit() && selectedIds().size > 0) {
+        <button type="button" class="btn-primary" (click)="openDepositModal()">
+          <span class="material-symbols-outlined">account_balance</span>
+          Deposit Selected ({{ selectedIds().size }} &middot; {{ selectedTotalAmount() | inr }})
+        </button>
+      }
+      <button type="button" class="btn-secondary" (click)="reload()">
+        <span class="material-symbols-outlined">refresh</span>
+        Refresh
+      </button>
+    </div>
+  </header>
+
+  <!-- Legacy pre-V579 compatibility banner (auto-hides when 0) -->
+  @if ((kpis()?.legacyPendingCount ?? 0) > 0) {
+    <div class="inst-legacy-banner" role="status">
+      <span class="material-symbols-outlined">history</span>
+      <div>
+        <strong>{{ kpis()!.legacyPendingCount }} Legacy In-Flight Cheque(s)</strong> from before the deferred-realization upgrade are still pending clearance.
+        <a routerLink="/cash-settlements/bank-deposits" class="inst-legacy-link">Open Legacy Clearance Queue &rarr;</a>
+      </div>
+    </div>
+  }
+
+  <!-- KPI Strip -->
+  @if (kpis(); as k) {
+    <section class="inst-kpi-grid" aria-label="Cheque and DD pipeline summary">
+      <button type="button" class="kpi-card" (click)="selectStatusChip('RECEIVED')">
+        <span class="kpi-lbl">In Cashier Drawer</span>
+        <span class="kpi-val">{{ k.receivedAmount | inr }}</span>
+        <span class="kpi-cnt">{{ k.receivedCount }} instrument(s)</span>
+      </button>
+      <button type="button" class="kpi-card" (click)="selectStatusChip('IN_TRANSIT')">
+        <span class="kpi-lbl">In EOD Pouch / Transit</span>
+        <span class="kpi-val">{{ k.inTransitAmount | inr }}</span>
+        <span class="kpi-cnt">{{ k.inTransitCount }} instrument(s)</span>
+      </button>
+      <button type="button" class="kpi-card kpi-card--info" (click)="selectStatusChip('ACKNOWLEDGED')">
+        <span class="kpi-lbl">With Accounts (Ready)</span>
+        <span class="kpi-val">{{ k.acknowledgedAmount | inr }}</span>
+        <span class="kpi-cnt">{{ k.acknowledgedCount }} ready to deposit</span>
+      </button>
+      <button type="button" class="kpi-card kpi-card--warn" (click)="selectStatusChip('BANK_DEPOSITED')">
+        <span class="kpi-lbl">Deposited at Bank</span>
+        <span class="kpi-val">{{ k.bankDepositedAmount | inr }}</span>
+        <span class="kpi-cnt">{{ k.bankDepositedCount }} awaiting clearing</span>
+      </button>
+      <button type="button" class="kpi-card kpi-card--success" (click)="selectStatusChip('CLEARED')">
+        <span class="kpi-lbl">Cleared (Realized)</span>
+        <span class="kpi-val">{{ k.clearedAmount | inr }}</span>
+        <span class="kpi-cnt">{{ k.clearedCount }} receipt(s) issued</span>
+      </button>
+      <button type="button" class="kpi-card kpi-card--danger" (click)="selectStatusChip('BOUNCED')">
+        <span class="kpi-lbl">Bounced (Dishonoured)</span>
+        <span class="kpi-val">{{ k.bouncedAmount | inr }}</span>
+        <span class="kpi-cnt">{{ k.bouncedCount }} zero-reversal</span>
+      </button>
+    </section>
+  }
+
+  <!-- Filters -->
+  <section class="inst-toolbar">
+    <div class="chip-bar" role="tablist" aria-label="Filter by instrument stage">
+      @for (chip of statusChips; track chip.value) {
+        <button
+          type="button"
+          role="tab"
+          class="chip"
+          [class.chip--active]="selectedStatus() === chip.value"
+          [attr.aria-selected]="selectedStatus() === chip.value"
+          (click)="selectStatusChip(chip.value)"
+        >
+          {{ chip.label }}
+        </button>
+      }
+    </div>
+
+    <div class="search-bar">
+      <input
+        type="text"
+        class="inst-input"
+        placeholder="Search ACK #, Cheque/DD #, RCP #, Bank, Student, Roll No..."
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+        (keyup.enter)="onFilterChange()"
+      />
+      <select class="inst-select" [ngModel]="selectedType()" (ngModelChange)="selectedType.set($event); onFilterChange()">
+        <option value="ALL">All Types</option>
+        <option value="CHEQUE">Cheque</option>
+        <option value="DEMAND_DRAFT">Demand Draft</option>
+      </select>
+      <button type="button" class="btn-secondary" (click)="onFilterChange()">Search</button>
+    </div>
+  </section>
+
+  <!-- Table -->
+  <section class="inst-table-card">
+    @if (loading()) {
+      <div class="inst-empty">Loading instruments...</div>
+    } @else if (items().length === 0) {
+      <div class="inst-empty">No cheques or demand drafts match the current filter.</div>
+    } @else {
+      <div class="inst-table-wrap">
+        <table class="inst-table">
+          <thead>
+            <tr>
+              @if (canBankDeposit() && depositableItems().length > 0) {
+                <th class="col-check">
+                  <mat-checkbox
+                    color="primary"
+                    [checked]="allDepositableSelected()"
+                    [indeterminate]="someDepositableSelected()"
+                    (change)="toggleSelectAll($event.checked)"
+                    aria-label="Select all instruments ready to deposit"
+                  ></mat-checkbox>
+                </th>
+              }
+              <th>Ack / Receipt</th>
+              <th>Student</th>
+              <th>Instrument &amp; Bank</th>
+              <th class="col-amt">Amount</th>
+              <th>Custody / Batch / Deposit</th>
+              <th>Stage</th>
+              <th class="col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items(); track item.id) {
+              <tr [class.row-selected]="isSelected(item.id)">
+                @if (canBankDeposit() && depositableItems().length > 0) {
+                  <td class="col-check">
+                    @if (item.status === 'ACKNOWLEDGED' && !item.bankDepositId) {
+                      <mat-checkbox
+                        color="primary"
+                        [checked]="isSelected(item.id)"
+                        (change)="toggleRow(item.id, $event.checked)"
+                        [aria-label]="'Select ' + item.acknowledgmentNumber"
+                      ></mat-checkbox>
+                    }
+                  </td>
+                }
+                <td>
+                  <div class="mono strong">{{ item.acknowledgmentNumber }}</div>
+                  <div class="muted">Sub: {{ item.submittedDate | appDate:'short' }}</div>
+                  @if (item.receiptNumber) {
+                    <div class="mono rcp-link">RCP: {{ item.receiptNumber }}</div>
+                  }
+                </td>
+                <td>
+                  <a class="student-link" [routerLink]="['/student-fees', item.studentId]">{{ item.studentName }}</a>
+                  <div class="muted mono">{{ item.rollNumber || '—' }}</div>
+                </td>
+                <td>
+                  <div>
+                    <span class="type-pill">{{ item.instrumentType === 'DEMAND_DRAFT' ? 'DD' : 'Cheque' }}</span>
+                    <span class="mono strong">#{{ item.instrumentNumber }}</span>
+                  </div>
+                  <div class="muted">{{ item.bankName }} &middot; Dt: {{ item.instrumentDate | appDate:'short' }}</div>
+                  <div class="muted">Drawer: {{ item.drawerName }}</div>
+                </td>
+                <td class="col-amt mono strong">{{ item.amount | inr }}</td>
+                <td>
+                  <div class="muted">Custodian: {{ item.currentCustodianName || item.collectedByName || '—' }}</div>
+                  @if (item.settlementNumber) {
+                    <div class="muted mono">Batch: {{ item.settlementNumber }}</div>
+                  }
+                  @if (item.bankDepositNumber) {
+                    <div class="muted mono">Dep: {{ item.bankDepositNumber }} ({{ item.bankDepositDate | appDate:'short' }})</div>
+                  }
+                </td>
+                <td>
+                  <span
+                    class="stage-badge"
+                    [class.stage-badge--cleared]="item.status === 'CLEARED'"
+                    [class.stage-badge--bounced]="item.status === 'BOUNCED'"
+                    [class.stage-badge--deposited]="item.status === 'BANK_DEPOSITED'"
+                    [class.stage-badge--acked]="item.status === 'ACKNOWLEDGED'"
+                    [class.stage-badge--cancelled]="item.status === 'CANCELLED_RETURNED'"
+                  >
+                    {{ formatStatus(item.status) }}
+                  </span>
+                  @if (item.bankValueDate) {
+                    <div class="muted">Val Dt: {{ item.bankValueDate | appDate:'short' }}</div>
+                  }
+                  @if (item.bankReturnMemoRef) {
+                    <div class="muted danger-text">Memo: {{ item.bankReturnMemoRef }}</div>
+                  }
+                </td>
+                <td class="col-actions">
+                  <div class="action-group">
+                    <button type="button" class="mini-btn" (click)="printAck(item)">Ack Slip</button>
+                    @if (canBankDeposit() && item.status === 'BANK_DEPOSITED') {
+                      <button type="button" class="mini-btn mini-btn--success" (click)="openClearModal(item)">Mark Cleared</button>
+                      <button type="button" class="mini-btn mini-btn--danger" (click)="openBounceModal(item)">Mark Bounced</button>
+                    }
+                    @if (canCancelAny() && (item.status === 'RECEIVED' || item.status === 'ACKNOWLEDGED')) {
+                      <button type="button" class="mini-btn" (click)="openCancelModal(item)">Cancel/Return</button>
+                    }
+                    @if (item.status === 'CLEARED' && item.receiptNumber) {
+                      <button type="button" class="mini-btn mini-btn--success" (click)="printClearedReceipt(item)">Print Receipt</button>
+                    }
+                    @if (item.status === 'BOUNCED') {
+                      <button type="button" class="mini-btn mini-btn--danger" (click)="printBounceMemo(item)">Dishonour Memo</button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="inst-pager">
+        <span class="muted">Showing {{ items().length }} of {{ totalElements() }} instruments</span>
+        <div class="pager-btns">
+          <button type="button" class="mini-btn" [disabled]="page() === 0" (click)="prevPage()">Previous</button>
+          <button type="button" class="mini-btn" [disabled]="(page() + 1) * pageSize >= totalElements()" (click)="nextPage()">Next</button>
+        </div>
+      </div>
+    }
+  </section>
+
+  <!-- Deposit Modal -->
+  @if (depositModalOpen()) {
+    <div class="modal-backdrop" (click)="depositModalOpen.set(false)" role="presentation">
+      <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="dep-modal-title" (click)="$event.stopPropagation()">
+        <h3 id="dep-modal-title" class="modal-title">Record Cheque / DD Bank Deposit</h3>
+        <p class="modal-sub">Depositing {{ selectedIds().size }} instrument(s) totaling <strong>{{ selectedTotalAmount() | inr }}</strong>.</p>
+        <div class="modal-grid">
+          <label class="field">
+            <span>Deposit Bank Name *</span>
+            <input type="text" [(ngModel)]="depositBankName" placeholder="e.g. State Bank of India" />
+          </label>
+          <label class="field">
+            <span>Bank Account No. *</span>
+            <input type="text" [(ngModel)]="depositAccountNumber" placeholder="College A/C Number" />
+          </label>
+          <label class="field">
+            <span>Deposit Date *</span>
+            <input type="date" [(ngModel)]="depositDate" />
+          </label>
+          <label class="field">
+            <span>Deposit Mode *</span>
+            <select [(ngModel)]="depositMode">
+              <option value="CHEQUE_DROP_BOX">Cheque Drop Box</option>
+              <option value="BRANCH_COUNTER">Branch Counter</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Pay-in Slip / Challan No. *</span>
+            <input type="text" [(ngModel)]="depositChallanNumber" placeholder="Challan / Slip Reference" />
+          </label>
+          <label class="field">
+            <span>UTR / Bank Ref</span>
+            <input type="text" [(ngModel)]="depositUtr" placeholder="Optional" />
+          </label>
+        </div>
+        <label class="field">
+          <span>Remarks</span>
+          <textarea rows="2" [(ngModel)]="depositRemarks" placeholder="Optional notes"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" (click)="depositModalOpen.set(false)">Cancel</button>
+          <button type="button" class="btn-primary" [disabled]="saving()" (click)="submitDeposit()">Record Deposit</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Mark Cleared Modal -->
+  @if (clearTarget(); as t) {
+    <div class="modal-backdrop" (click)="clearTarget.set(null)" role="presentation">
+      <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="clr-modal-title" (click)="$event.stopPropagation()">
+        <h3 id="clr-modal-title" class="modal-title">Mark Instrument Cleared</h3>
+        <p class="modal-sub">
+          Clearing <code class="mono">{{ t.acknowledgmentNumber }}</code> (#{{ t.instrumentNumber }}, <strong>{{ t.amount | inr }}</strong>) for <strong>{{ t.studentName }}</strong> will
+          <strong>atomically post the student's fee as Paid</strong> and generate an official sequential receipt (<code>RCP-YYYY-NNNNN</code>) dated on the Bank Value Date.
+        </p>
+        <label class="field">
+          <span>Bank Value / Credit Date *</span>
+          <input type="date" [(ngModel)]="clearValueDate" />
+        </label>
+        <label class="field">
+          <span>Clearance Remarks (mandatory if &gt; 90 days from instrument date)</span>
+          <textarea rows="2" [(ngModel)]="clearRemarks" placeholder="Optional bank statement reference / audit note"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" (click)="clearTarget.set(null)">Cancel</button>
+          <button type="button" class="btn-primary" [disabled]="saving()" (click)="submitClear()">Confirm Clearance &amp; Issue Receipt</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Mark Bounced Modal -->
+  @if (bounceTarget(); as t) {
+    <div class="modal-backdrop" (click)="bounceTarget.set(null)" role="presentation">
+      <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="bnc-modal-title" (click)="$event.stopPropagation()">
+        <h3 id="bnc-modal-title" class="modal-title">Mark Instrument Bounced</h3>
+        <p class="modal-sub">
+          Marking <code class="mono">{{ t.acknowledgmentNumber }}</code> (#{{ t.instrumentNumber }}, <strong>{{ t.amount | inr }}</strong>) as Dishonoured.
+          <strong>Zero fee reversal is required</strong> — no receipt was generated and the student's unpaid balance remains untouched.
+        </p>
+        <label class="field">
+          <span>Bounce Reason Code *</span>
+          <select [(ngModel)]="bounceReasonCode">
+            @for (r of bounceReasons; track r.code) {
+              <option [value]="r.code">{{ r.label }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">
+          <span>Bank Return Memo Ref # *</span>
+          <input type="text" [(ngModel)]="bounceReturnMemoRef" placeholder="e.g. RET-2026-8812" />
+        </label>
+        <label class="field">
+          <span>Remarks (min 5 characters) *</span>
+          <textarea rows="2" [(ngModel)]="bounceRemarks" placeholder="Details from bank return memo"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" (click)="bounceTarget.set(null)">Cancel</button>
+          <button type="button" class="btn-danger" [disabled]="saving()" (click)="submitBounce()">Mark Bounced</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Cancel / Return Modal -->
+  @if (cancelTarget(); as t) {
+    <div class="modal-backdrop" (click)="cancelTarget.set(null)" role="presentation">
+      <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="cnc-modal-title" (click)="$event.stopPropagation()">
+        <h3 id="cnc-modal-title" class="modal-title">Cancel / Return Instrument Before Deposit</h3>
+        <p class="modal-sub">
+          Cancel <code class="mono">{{ t.acknowledgmentNumber }}</code> (#{{ t.instrumentNumber }}, {{ t.amount | inr }}) and return to student before bank deposit.
+        </p>
+        <label class="field">
+          <span>Reason for Cancellation / Return (min 5 characters) *</span>
+          <textarea rows="2" [(ngModel)]="cancelReason" placeholder="e.g. Stale date, spelling error, mutilated leaf, returned to student"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" (click)="cancelTarget.set(null)">Back</button>
+          <button type="button" class="btn-danger" [disabled]="saving()" (click)="submitCancel()">Confirm Cancel / Return</button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

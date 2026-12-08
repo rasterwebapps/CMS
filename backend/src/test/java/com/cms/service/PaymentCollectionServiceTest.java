@@ -146,7 +146,8 @@ class PaymentCollectionServiceTest {
         verify(unifiedReceiptService).saveStudentReceipt(
             anyString(), anyLong(), anyString(), anyString(), any(),
             any(), any(BigDecimal.class), any(LocalDate.class), anyString(),
-            any(), any(), any(), collectedByCaptor.capture(), anyString());
+            any(), any(), any(), collectedByCaptor.capture(), anyString(),
+            any(), any(), any(), any(), any(), any());
         assertThat(collectedByCaptor.getValue()).isEqualTo("Jane Cashier");
     }
 
@@ -172,7 +173,8 @@ class PaymentCollectionServiceTest {
         verify(unifiedReceiptService).saveStudentReceipt(
             anyString(), anyLong(), anyString(), anyString(), any(),
             any(), any(BigDecimal.class), any(LocalDate.class), anyString(),
-            any(), any(), any(), collectedByCaptor.capture(), anyString());
+            any(), any(), any(), collectedByCaptor.capture(), anyString(),
+            any(), any(), any(), any(), any(), any());
         assertThat(collectedByCaptor.getValue()).isEqualTo("system");
     }
 
@@ -543,7 +545,8 @@ class PaymentCollectionServiceTest {
     @Test
     void shouldCreateAutoExcessRefundForDemandDraftAboveOutstanding() {
         CollectPaymentRequest request = new CollectPaymentRequest(
-            new BigDecimal("420000"), LocalDate.now(), PaymentMode.DEMAND_DRAFT, "DD-REF-2", null, null, true
+            new BigDecimal("420000"), LocalDate.now(), PaymentMode.DEMAND_DRAFT, "DD-REF-2", null, null, true,
+            "HDFC Bank", "Salem Main", LocalDate.now(), "Test Student"
         );
 
         when(studentRepository.findById(1L)).thenReturn(Optional.of(testStudent));
@@ -696,5 +699,90 @@ class PaymentCollectionServiceTest {
         assertThat(response.amountPaid()).isEqualByComparingTo("100000");
         verifyNoInteractions(feeRefundService);
         verifyNoInteractions(permSecurityBean);
+    }
+
+    @Test
+    void shouldRejectChequePaymentWithInvalidChequeNumberOrMissingMetadata() {
+        CollectPaymentRequest badChequeNum = new CollectPaymentRequest(
+            new BigDecimal("25000"), LocalDate.now(), PaymentMode.CHEQUE, "1234", null, null, false,
+            "SBI", "Main", LocalDate.now(), "Parent Name"
+        );
+        assertThatThrownBy(() -> service.collectPayment(1L, badChequeNum))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("6-digit number");
+
+        CollectPaymentRequest missingBank = new CollectPaymentRequest(
+            new BigDecimal("25000"), LocalDate.now(), PaymentMode.CHEQUE, "482910", null, null, false,
+            null, "Main", LocalDate.now(), "Parent Name"
+        );
+        assertThatThrownBy(() -> service.collectPayment(1L, missingBank))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("Issuing Bank Name is required");
+    }
+
+    @Test
+    void shouldEmitPairedChequeBounceReversalAndMetadataInStudentReceipts() {
+        FeeInstallment cashFi = new FeeInstallment(
+            semesterFee1, testStudent, new BigDecimal("50000"), LocalDate.of(2026, 11, 10),
+            PaymentMode.CASH, "RCP-2026-00790"
+        );
+        cashFi.setId(101L);
+
+        FeeInstallment bouncedFi = new FeeInstallment(
+            semesterFee1, testStudent, new BigDecimal("10000"), LocalDate.of(2026, 12, 1),
+            PaymentMode.CHEQUE, "RCP-2026-00791"
+        );
+        bouncedFi.setId(102L);
+        bouncedFi.setTransactionReference("767578");
+        bouncedFi.setRemarks("CHEQUE BOUNCED (INSUFFICIENT_FUNDS, Memo: MEMO-767)");
+        bouncedFi.setRefundedAt(java.time.Instant.parse("2026-12-01T12:00:00Z"));
+        bouncedFi.setRefundNumber("BOUNCED-RCP-2026-00791");
+
+        com.cms.model.PaymentReceipt cashReceipt = new com.cms.model.PaymentReceipt();
+        cashReceipt.setReceiptNumber("RCP-2026-00790");
+        cashReceipt.setCollectedBy("Cashier One");
+        cashReceipt.setInstrumentStatus("NOT_APPLICABLE");
+
+        com.cms.model.PaymentReceipt bouncedReceipt = new com.cms.model.PaymentReceipt();
+        bouncedReceipt.setReceiptNumber("RCP-2026-00791");
+        bouncedReceipt.setCollectedBy("Cashier One");
+        bouncedReceipt.setInstrumentStatus("BOUNCED");
+        bouncedReceipt.setInstrumentBankName("SBI");
+        bouncedReceipt.setBouncedAt(java.time.Instant.parse("2026-12-01T12:00:00Z"));
+        bouncedReceipt.setBounceReason("INSUFFICIENT_FUNDS: Account balance insufficient");
+        bouncedReceipt.setBankReturnMemoRef("MEMO-767");
+
+        when(studentRepository.existsById(1L)).thenReturn(true);
+        when(installmentRepository.findByStudentIdOrderByPaymentDateDesc(1L)).thenReturn(List.of(bouncedFi, cashFi));
+        when(paymentReceiptRepository.findByReceiptNumberIn(any())).thenReturn(List.of(cashReceipt, bouncedReceipt));
+        when(refundRepository.findByStudentIdAndStatusOrderByPaymentDateDescIdDesc(1L, "APPROVED")).thenReturn(List.of());
+        when(enquiryRepository.findByConvertedStudentId(1L)).thenReturn(Optional.empty());
+
+        List<com.cms.dto.ReceiptResponse> receipts = service.getReceipts(1L);
+
+        assertThat(receipts).hasSize(3);
+
+        com.cms.dto.ReceiptResponse originalBounced = receipts.stream()
+            .filter(r -> "RCP-2026-00791".equals(r.receiptNumber()))
+            .findFirst().orElseThrow();
+        assertThat(originalBounced.receiptType()).isEqualTo("PAYMENT");
+        assertThat(originalBounced.instrumentStatus()).isEqualTo("BOUNCED");
+        assertThat(originalBounced.instrumentBankName()).isEqualTo("SBI");
+        assertThat(originalBounced.bankReturnMemoRef()).isEqualTo("MEMO-767");
+        assertThat(originalBounced.bounceReason()).contains("INSUFFICIENT_FUNDS");
+
+        com.cms.dto.ReceiptResponse reversalRow = receipts.stream()
+            .filter(r -> "CHEQUE_BOUNCE".equals(r.receiptType()))
+            .findFirst().orElseThrow();
+        assertThat(reversalRow.receiptNumber()).isEqualTo("BOUNCED-RCP-2026-00791");
+        assertThat(reversalRow.originalReceiptNumber()).isEqualTo("RCP-2026-00791");
+        assertThat(reversalRow.amountPaid()).isEqualByComparingTo("-10000");
+        assertThat(reversalRow.bankReturnMemoRef()).isEqualTo("MEMO-767");
+
+        // Net realized sum across all history entries equals exact paid balance (50,000 + 10,000 - 10,000 = 50,000)
+        BigDecimal netRealized = receipts.stream()
+            .map(com.cms.dto.ReceiptResponse::amountPaid)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertThat(netRealized).isEqualByComparingTo("50000");
     }
 }

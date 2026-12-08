@@ -124,6 +124,10 @@ export class FeeReceiptDialogComponent {
       signedByName:        r.collectedBy ?? null,
       signedByRole:        null,
       createdAt:           r.createdAt ?? null,
+      instrumentStatus:    r.instrumentStatus ?? null,
+      instrumentBankName:  r.instrumentBankName ?? null,
+      acknowledgmentNumber: r.acknowledgmentNumber ?? null,
+      submittedDate:       r.submittedDate ?? null,
     };
   }
 

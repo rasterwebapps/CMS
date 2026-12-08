@@ -60,10 +60,12 @@ public class ReceiptController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String paymentMode,
             @RequestParam(required = false) String payerType,
+            @RequestParam(required = false) String instrumentStatus,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @PageableDefault(size = 25, sort = "paymentDate", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(unifiedReceiptService.getPaymentsPage(search, paymentMode, payerType, fromDate, toDate, pageable));
+        return ResponseEntity.ok(unifiedReceiptService.getPaymentsPage(
+            search, paymentMode, payerType, instrumentStatus, fromDate, toDate, pageable));
     }
 
     @GetMapping("/export")
@@ -73,6 +75,7 @@ public class ReceiptController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String paymentMode,
             @RequestParam(required = false) String payerType,
+            @RequestParam(required = false) String instrumentStatus,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(required = false) String sort,
@@ -81,13 +84,14 @@ public class ReceiptController {
         Sort exportSort = ExportSortUtils.resolve(
             sort, direction, EXPORT_SORT_FIELDS.keySet(), "paymentDate", Sort.Direction.DESC);
         List<UnifiedReceiptResponse> data = unifiedReceiptService.getPaymentsAll(
-            search, paymentMode, payerType, fromDate, toDate, exportSort);
+            search, paymentMode, payerType, instrumentStatus, fromDate, toDate, exportSort);
 
         Sort.Order order = ExportSortUtils.firstOrder(exportSort, "paymentDate", Sort.Direction.DESC);
         ExportMetadata meta = ExportMetadata.of("Fee Receipts Export")
             .filter("Search", search)
             .filter("Payment Mode", paymentMode)
             .filter("Payer Type", payerType)
+            .filter("Instrument Status", instrumentStatus)
             .filter("Date Range", (fromDate != null && toDate != null) ? fromDate + " to " + toDate : null)
             .sort(EXPORT_SORT_FIELDS.get(order.getProperty()), order.getDirection());
 

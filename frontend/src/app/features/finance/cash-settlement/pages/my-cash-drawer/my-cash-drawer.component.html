@@ -1,0 +1,503 @@
+<div class="cs-page">
+  <div class="cs-header">
+    <div>
+      <h1 class="cs-title">My Cash <em>Drawer</em></h1>
+      <p class="cs-sub">Review your unsettled physical collections, hand over your drawer mid-shift, initiate EOD settlement batches, and track Phase 2 bank deposit proof.</p>
+    </div>
+    <button type="button" class="cs-btn cs-btn--secondary cs-btn--sm" (click)="refreshActiveTab()">
+      <mat-icon>refresh</mat-icon> Refresh
+    </button>
+  </div>
+
+  <!-- Collector Sub-Tabs -->
+  <div class="cs-tabs" role="tablist" aria-label="Cash drawer views">
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'drawer'"
+      class="cs-tab"
+      [class.cs-tab--active]="activeTab() === 'drawer'"
+      (click)="switchTab('drawer')">
+      <mat-icon>point_of_sale</mat-icon> Active Drawer
+      @if (myStatus()?.incomingHandoverCount) {
+        <span class="cs-pill cs-pill--amber">{{ myStatus()!.incomingHandoverCount }}</span>
+      }
+    </button>
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'batches'"
+      class="cs-tab"
+      [class.cs-tab--active]="activeTab() === 'batches'"
+      (click)="switchTab('batches')">
+      <mat-icon>history</mat-icon> My Settlement Batches &amp; Bank Proof
+      @if (pendingPickupCount() > 0) {
+        <span class="cs-pill cs-pill--amber">{{ pendingPickupCount() }}</span>
+      }
+    </button>
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'cheques'"
+      class="cs-tab"
+      [class.cs-tab--active]="activeTab() === 'cheques'"
+      (click)="switchTab('cheques')">
+      <mat-icon>fact_check</mat-icon> My Cheques &amp; DDs
+    </button>
+  </div>
+
+  @if (loading()) {
+    <div class="cs-loading"><mat-spinner diameter="34"></mat-spinner></div>
+  }
+
+  <!-- SUB-TAB 1: ACTIVE DRAWER -->
+  @if (!loading() && activeTab() === 'drawer' && myStatus(); as st) {
+    <div class="cs-banner" [class.cs-banner--ok]="st.eligibleToCollect" [class.cs-banner--blocked]="!st.eligibleToCollect">
+      <mat-icon>{{ st.eligibleToCollect ? 'check_circle' : 'block' }}</mat-icon>
+      <div>
+        <strong>{{ st.eligibleToCollect ? 'Collection Eligible' : 'Collection Blocked — Settlement Required' }}</strong>
+        <p>{{ st.blockReason || (st.activeOverride ? 'Active 24-Hour Emergency Override granted by ' + st.activeOverride.approvedByName : 'All prior-day physical collections are settled.') }}</p>
+      </div>
+    </div>
+
+    <!-- Unconfirmed Misc Cash Draft Guard Banner (Option B) -->
+    @if ((st.unconfirmedMiscCount ?? 0) > 0) {
+      <div class="cs-banner cs-banner--blocked">
+        <mat-icon>pending_actions</mat-icon>
+        <div>
+          <strong>Unconfirmed Misc Cash Drafts ({{ st.unconfirmedMiscCount }}) — {{ (st.unconfirmedMiscAmount ?? 0) | inr }}</strong>
+          <p>
+            EOD Settlement Batch and Mid-Shift Drawer Handover are locked until all pending Misc Cash drafts are confirmed
+            (or voided by Admin).
+            <a routerLink="/misc-collections" [queryParams]="{ entryStatus: 'DRAFT' }">Review &amp; Confirm Drafts &rarr;</a>
+          </p>
+        </div>
+      </div>
+    }
+
+    <!-- Incoming Mid-Shift Drawer Handovers -->
+    @if (incomingHandovers().length > 0) {
+      <div class="cs-card cs-card--highlight">
+        <h3>Incoming Mid-Shift Drawer Handovers (Action Required)</h3>
+        @for (h of incomingHandovers(); track h.id) {
+          <div class="cs-handover-row">
+            <div>
+              <strong class="cs-code">{{ h.handoverNumber }}</strong> from <strong>{{ h.fromUserName }}</strong>
+              — {{ h.receiptCount }} receipts · Total <strong>{{ h.totalAmount | inr }}</strong>
+              (Cash {{ h.totalCashAmount | inr }}, Cheque {{ h.totalChequeAmount | inr }}, DD {{ h.totalDdAmount | inr }})
+              <div class="cs-muted">Reason: {{ h.handoverReason }}</div>
+            </div>
+            <div class="cs-actions">
+              <button type="button" class="cs-btn cs-btn--primary" [disabled]="busy()" (click)="acceptHandover(h)">Accept Drawer</button>
+              <button type="button" class="cs-btn cs-btn--danger" [disabled]="busy()" (click)="openRejectHandover(h)">Reject</button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- Outgoing Pending Handovers -->
+    @if (outgoingHandovers().length > 0) {
+      <div class="cs-card cs-card--warn">
+        <h3>Outgoing Drawer Handover Pending Receiver Acceptance</h3>
+        @for (h of outgoingHandovers(); track h.id) {
+          <div class="cs-handover-row">
+            <div>
+              <strong class="cs-code">{{ h.handoverNumber }}</strong> to <strong>{{ h.toUserName }}</strong>
+              — {{ h.receiptCount }} receipts · <strong>{{ h.totalAmount | inr }}</strong>
+            </div>
+            <button type="button" class="cs-btn cs-btn--secondary" [disabled]="busy()" (click)="cancelHandover(h)">Cancel Handover</button>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- KPI Summary Cards -->
+    <div class="cs-kpi-grid">
+      <div class="cs-kpi">
+        <span class="cs-kpi__label">Unsettled Receipts</span>
+        <strong class="cs-kpi__val">{{ st.unsettledReceiptCount }}</strong>
+      </div>
+      <div class="cs-kpi">
+        <span class="cs-kpi__label">Physical Cash in Drawer</span>
+        <strong class="cs-kpi__val">{{ st.unsettledCashAmount | inr }}</strong>
+      </div>
+      <div class="cs-kpi">
+        <span class="cs-kpi__label">Cheques &amp; DDs in Drawer</span>
+        <strong class="cs-kpi__val">{{ (st.unsettledChequeAmount + st.unsettledDdAmount) | inr }}</strong>
+      </div>
+      <div class="cs-kpi cs-kpi--accent">
+        <span class="cs-kpi__label">Total Unsettled Custody</span>
+        <strong class="cs-kpi__val">{{ st.totalUnsettledAmount | inr }}</strong>
+      </div>
+    </div>
+
+    @if (canCreate() && st.unsettledReceiptCount > 0 && !st.hasPendingOutgoingHandover) {
+      <div class="cs-toolbar-actions">
+        <button
+          type="button"
+          class="cs-btn cs-btn--primary"
+          [disabled]="(st.unconfirmedMiscCount ?? 0) > 0"
+          (click)="showBatchWizard.set(true)">
+          <mat-icon>inventory_2</mat-icon> Initiate EOD Settlement Batch ({{ st.unsettledReceiptCount }} Items)
+        </button>
+        <button
+          type="button"
+          class="cs-btn cs-btn--secondary"
+          [disabled]="(st.unconfirmedMiscCount ?? 0) > 0"
+          (click)="showHandoverModal.set(true)">
+          <mat-icon>swap_horiz</mat-icon> Mid-Shift Handover to Cashier / College Admin
+        </button>
+      </div>
+    }
+
+    <!-- Unsettled Receipts Table -->
+    <div class="cs-card">
+      <h3>Unsettled Physical Receipts in Your Custody ({{ st.unsettledReceiptCount }})</h3>
+      @if (st.unsettledReceipts.length === 0) {
+        <div class="cs-empty">
+          <mat-icon>check_circle_outline</mat-icon>
+          <p>No unsettled physical receipts in your drawer right now.</p>
+        </div>
+      } @else {
+        <div class="cs-table-wrap">
+          <table class="cs-table">
+            <thead>
+              <tr>
+                <th>Receipt No.</th>
+                <th>Date</th>
+                <th>Payer</th>
+                <th>Mode</th>
+                <th>Cheque / DD Details</th>
+                <th>Original Collector</th>
+                <th class="right">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of st.unsettledReceipts; track r.receiptNumber + '-' + r.id) {
+                <tr>
+                  <td>
+                    <strong class="cs-code">{{ r.receiptNumber }}</strong>
+                    @if (r.collectionSource === 'MISC') {
+                      <div class="cs-muted">Misc · {{ r.categoryName || 'Other' }}</div>
+                    }
+                    @if (r.editedBeforeConfirm) {
+                      <span class="cs-pill cs-pill--amber">Edited</span>
+                    }
+                  </td>
+                  <td>{{ r.paymentDate | appDate }}</td>
+                  <td>{{ r.payerName }} <span class="cs-muted">({{ r.payerType }})</span></td>
+                  <td>{{ r.paymentMode | paymentModeLabel }}</td>
+                  <td>
+                    @if (r.transactionReference) {
+                      <span class="cs-code">#{{ r.transactionReference }}</span>
+                      @if (r.instrumentBankName) { <span class="cs-muted"> · {{ r.instrumentBankName }}</span> }
+                      @if (r.drawerName) { <div class="cs-muted">Drawer: {{ r.drawerName }}</div> }
+                    } @else { — }
+                  </td>
+                  <td>{{ r.collectedBy || '—' }}</td>
+                  <td class="right"><strong>{{ r.amountPaid | inr }}</strong></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+
+    <!-- Recent Completed / Rejected Handover History -->
+    @if (completedHandovers().length > 0) {
+      <div class="cs-card">
+        <h3>Recent Drawer Handovers ({{ completedHandovers().length }})</h3>
+        <div class="cs-table-wrap">
+          <table class="cs-table">
+            <thead>
+              <tr>
+                <th>Handover No.</th>
+                <th>From &rarr; To</th>
+                <th>Receipts</th>
+                <th class="right">Amount</th>
+                <th>Status</th>
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (h of completedHandovers(); track h.id) {
+                <tr>
+                  <td><strong class="cs-code">{{ h.handoverNumber }}</strong></td>
+                  <td>{{ h.fromUserName }} &rarr; {{ h.toUserName }}</td>
+                  <td>{{ h.receiptCount }}</td>
+                  <td class="right"><strong>{{ h.totalAmount | inr }}</strong></td>
+                  <td>
+                    <span class="cs-badge cs-badge--{{ h.status.toLowerCase() }}">
+                      {{ h.status.replaceAll('_', ' ') }}
+                    </span>
+                  </td>
+                  <td class="cs-muted">{{ h.responseRemarks || h.handoverReason || '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- SUB-TAB 2: MY SETTLEMENT BATCHES & BANK PROOF -->
+  @if (!loading() && activeTab() === 'batches') {
+    <div class="cs-filters">
+      <button type="button" class="cs-chip" [class.cs-chip--active]="batchFilter() === 'ALL'" (click)="batchFilter.set('ALL')">
+        All <span class="cs-pill">{{ myBatches().length }}</span>
+      </button>
+      <button type="button" class="cs-chip" [class.cs-chip--active]="batchFilter() === 'PENDING_HANDOVER'" (click)="batchFilter.set('PENDING_HANDOVER')">
+        Pending Handover
+        @if (pendingPickupCount() > 0) {
+          <span class="cs-pill cs-pill--amber">{{ pendingPickupCount() }}</span>
+        }
+      </button>
+      <button type="button" class="cs-chip" [class.cs-chip--active]="batchFilter() === 'IN_TRANSIT'" (click)="batchFilter.set('IN_TRANSIT')">
+        In Transit
+        @if (inTransitCount() > 0) {
+          <span class="cs-pill cs-pill--amber">{{ inTransitCount() }}</span>
+        }
+      </button>
+      <button type="button" class="cs-chip" [class.cs-chip--active]="batchFilter() === 'SETTLED'" (click)="batchFilter.set('SETTLED')">
+        Settled
+        @if (settledCount() > 0) {
+          <span class="cs-pill cs-pill--success">{{ settledCount() }}</span>
+        }
+      </button>
+      <button type="button" class="cs-chip" [class.cs-chip--active]="batchFilter() === 'BANK_DEPOSITED'" (click)="batchFilter.set('BANK_DEPOSITED')">
+        Bank Deposited
+        @if (bankDepositedCount() > 0) {
+          <span class="cs-pill cs-pill--success">{{ bankDepositedCount() }}</span>
+        }
+      </button>
+      <button type="button" class="cs-chip" [class.cs-chip--active]="batchFilter() === 'REJECTED'" (click)="batchFilter.set('REJECTED')">
+        Rejected
+        @if (rejectedCount() > 0) {
+          <span class="cs-pill cs-pill--red">{{ rejectedCount() }}</span>
+        }
+      </button>
+    </div>
+
+    <div class="cs-card">
+      <h3>My Settlement Batches &amp; Phase 2 Bank Deposit Proof</h3>
+      @if (filteredBatches().length === 0) {
+        <div class="cs-empty">
+          <mat-icon>receipt_long</mat-icon>
+          <p>No settlement batches match the selected filter.</p>
+        </div>
+      } @else {
+        <div class="cs-table-wrap">
+          <table class="cs-table">
+            <thead>
+              <tr>
+                <th>Batch No.</th>
+                <th>Date Range</th>
+                <th>Receipts</th>
+                <th class="right">Total</th>
+                <th>Seal / Runner</th>
+                <th>Status</th>
+                <th>Phase 2 Bank Deposit Proof</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (b of filteredBatches(); track b.id) {
+                <tr>
+                  <td>
+                    <strong class="cs-code">{{ b.settlementNumber }}</strong>
+                    @if (b.adminDirectSettlement) {
+                      <div><span class="cs-badge cs-badge--admin">Admin Direct</span></div>
+                    }
+                  </td>
+                  <td>{{ b.fromDate | appDate }} – {{ b.toDate | appDate }}</td>
+                  <td>{{ b.receiptCount }}</td>
+                  <td class="right"><strong>{{ b.totalBatchAmount | inr }}</strong></td>
+                  <td>
+                    {{ b.pouchSealNumber || 'Direct' }}
+                    @if (b.courierName) { <div class="cs-muted">{{ b.courierName }} ({{ b.courierRole }})</div> }
+                  </td>
+                  <td>
+                    <span class="cs-badge cs-badge--{{ b.status.toLowerCase() }}">
+                      {{ b.status.replaceAll('_', ' ') }}
+                    </span>
+                  </td>
+                  <td>
+                    @if (b.bankDepositNumber) {
+                      <strong>{{ b.bankName }}</strong> · Challan #<span class="cs-code">{{ b.bankChallanNumber }}</span>
+                      @if (b.bankUtrReference) { <div class="cs-muted">UTR: {{ b.bankUtrReference }} ({{ b.bankDepositDate | appDate }})</div> }
+                    } @else {
+                      <span class="cs-muted">Pending Bank Deposit</span>
+                    }
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      class="cs-btn cs-btn--sm"
+                      [class.cs-btn--primary]="b.status === 'PENDING_HANDOVER'"
+                      [class.cs-btn--secondary]="b.status !== 'PENDING_HANDOVER'"
+                      (click)="openBatchDetail(b.id)">
+                      {{ b.status === 'PENDING_HANDOVER' ? 'Record Pickup / Slip' : 'View Slip' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- SUB-TAB 3: MY CHEQUES & DDs (READ-ONLY TRACKING) -->
+  @if (!loading() && activeTab() === 'cheques') {
+    <div class="cs-card">
+      <h3>My Collected Cheques &amp; Demand Drafts (Read-Only Status)</h3>
+      <div class="cs-form-grid">
+        <div class="cs-field">
+          <label>Search by 6-Digit Cheque No., Bank Name, Drawer Name, Student or Roll No.</label>
+          <input
+            type="text"
+            [(ngModel)]="myChequeSearch"
+            (keyup.enter)="loadMyCheques(true)"
+            placeholder="Type 6-digit Cheque No. or Student Name…" />
+        </div>
+        <div class="cs-field">
+          <label>Status Filter</label>
+          <select [(ngModel)]="myChequeStatusFilter" (ngModelChange)="loadMyCheques(true)">
+            <option value="">All Statuses</option>
+            <option value="IN_SETTLEMENT">In Settlement</option>
+            <option value="IN_TRANSIT">In Transit</option>
+            <option value="ACKNOWLEDGED">Acknowledged (In Accounts)</option>
+            <option value="BANK_DEPOSITED">Bank Deposited (Awaiting Clearing)</option>
+            <option value="CLEARED">Cleared</option>
+            <option value="BOUNCED">Bounced / Failed</option>
+          </select>
+        </div>
+        <div class="cs-field cs-field--end">
+          <button type="button" class="cs-btn cs-btn--secondary" (click)="loadMyCheques(true)">
+            <mat-icon>search</mat-icon> Search
+          </button>
+        </div>
+      </div>
+
+      @if (myInstruments().length === 0) {
+        <div class="cs-empty">
+          <mat-icon>fact_check</mat-icon>
+          <p>No cheques or demand drafts found in your settlement batches.</p>
+        </div>
+      } @else {
+        <div class="cs-table-wrap">
+          <table class="cs-table">
+            <thead>
+              <tr>
+                <th>Cheque / DD No.</th>
+                <th>Bank &amp; Drawer</th>
+                <th>Student</th>
+                <th>Receipt &amp; Batch</th>
+                <th class="right">Amount</th>
+                <th>Clearance Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (i of myInstruments(); track i.id) {
+                <tr>
+                  <td>
+                    <strong class="cs-code">#{{ i.instrumentNumber }}</strong>
+                    <div class="cs-muted">{{ i.instrumentType.replaceAll('_', ' ') }} · {{ i.instrumentDate | appDate }}</div>
+                  </td>
+                  <td>
+                    {{ i.bankName || '—' }}
+                    <div class="cs-muted">Drawer: {{ i.drawerName || '—' }}</div>
+                  </td>
+                  <td>
+                    <strong>{{ i.studentName }}</strong>
+                    <div class="cs-muted">{{ i.rollNumber || '—' }}</div>
+                  </td>
+                  <td>
+                    <span class="cs-code">{{ i.receiptNumber }}</span>
+                    <div class="cs-muted cs-code">{{ i.settlementNumber }}</div>
+                  </td>
+                  <td class="right"><strong>{{ i.amount | inr }}</strong></td>
+                  <td>
+                    <span class="cs-badge cs-badge--{{ i.clearanceStatus.toLowerCase() }}">
+                      {{ i.clearanceStatus.replaceAll('_', ' ') }}
+                    </span>
+                    @if (i.bankDepositNumber) {
+                      <div class="cs-muted">{{ i.depositBankName }} · <span class="cs-code">{{ i.bankDepositNumber }}</span></div>
+                    }
+                    @if (i.bankValueDate) {
+                      <div class="cs-muted">Cleared: {{ i.bankValueDate | appDate }}</div>
+                    }
+                    @if (i.bounceReasonCode) {
+                      <div class="cs-muted">{{ i.bounceReasonCode.replaceAll('_', ' ') }} (Memo: {{ i.bankReturnMemoRef }})</div>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Reject Incoming Handover Reason Modal -->
+  @if (rejectHandoverTarget(); as rh) {
+    <div class="cs-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cs-reject-handover-title" (click)="rejectHandoverTarget.set(null)">
+      <div class="cs-modal cs-modal--sm" (click)="$event.stopPropagation()">
+        <div class="cs-modal__hdr">
+          <h3 id="cs-reject-handover-title">Reject Drawer Handover</h3>
+          <button type="button" class="cs-btn cs-btn--ghost cs-btn--sm" aria-label="Close" (click)="rejectHandoverTarget.set(null)">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        <div class="cs-modal__body">
+          <p class="cs-mb-md">
+            Rejecting <strong class="cs-code">{{ rh.handoverNumber }}</strong> ({{ rh.totalAmount | inr }}) will return all {{ rh.receiptCount }} receipts to <strong>{{ rh.fromUserName }}</strong>.
+          </p>
+          <div class="cs-field">
+            <label>Rejection Reason (Min. 5 characters) *</label>
+            <input type="text" [(ngModel)]="rejectHandoverRemarks" placeholder="e.g. Cash note count mismatch of ₹500…" />
+          </div>
+        </div>
+        <div class="cs-modal__ftr">
+          <button type="button" class="cs-btn cs-btn--secondary" (click)="rejectHandoverTarget.set(null)">Cancel</button>
+          <button type="button" class="cs-btn cs-btn--danger" [disabled]="busy() || rejectHandoverRemarks.trim().length < 5" (click)="confirmRejectHandover()">
+            Confirm Reject
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Guided EOD Batch Creation Wizard -->
+  @if (showBatchWizard() && myStatus(); as st) {
+    <app-eod-batch-wizard-modal
+      [status]="st"
+      (closed)="showBatchWizard.set(false)"
+      (completed)="onBatchWizardCompleted($event)" />
+  }
+
+  <!-- Mid-Shift Drawer Handover Modal -->
+  @if (showHandoverModal() && myStatus(); as st) {
+    <app-drawer-handover-modal
+      [status]="st"
+      [eligibleReceivers]="eligibleReceivers()"
+      (closed)="showHandoverModal.set(false)"
+      (submitted)="onHandoverSubmitted()" />
+  }
+
+  <!-- Collector-Mode Batch Detail & Pickup Slide-Over Drawer -->
+  @if (selectedBatchDetail(); as detail) {
+    <app-batch-detail-drawer
+      [detail]="detail"
+      mode="collector"
+      [canCreate]="canCreate()"
+      [canAcknowledge]="false"
+      (closed)="selectedBatchDetail.set(null)"
+      (updated)="onBatchUpdated($event)" />
+  }
+</div>

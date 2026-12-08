@@ -413,14 +413,32 @@
 
   &__screen-label {
     flex: 0 0 100%;
-    padding: 5px 10px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 10px;
+    background: var(--cms-bg-subtle, var(--cms-bg-shell));
+    border-bottom: 1px solid var(--cms-line);
+  }
+
+  &__cb {
+    --mdc-checkbox-state-layer-size: 28px;
+  }
+
+  &__title {
     font-size: 0.625rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--cms-text-muted);
-    background: var(--cms-bg-subtle, var(--cms-bg-shell));
-    border-bottom: 1px solid var(--cms-line);
+  }
+
+  &__count {
+    font-size: 0.625rem;
+    font-weight: 600;
+    color: var(--cms-text-muted);
+    font-variant-numeric: tabular-nums;
   }
 
   .perm-item {

@@ -6,6 +6,7 @@ import {
   FeeState, FeeStructure, FeeStructureRequest,
   StudentFeeAllocation, StudentFeeAllocationRequest,
   CollectPaymentRequest, CollectPaymentResponse,
+  CollectPenaltyRequest, CollectPenaltyResponse,
   PenaltyResponse, FeeExplorerResult, FeeExplorerParams, Page, StudentFeeSummary,
   Receipt, ReceiptSummary, BulkFeeStructureRequest,
   GroupedFeeStructure, EnquiryYearFee, CreateAllocationRequest, UnifiedReceiptSummary,
@@ -125,6 +126,10 @@ export class FinanceService {
     return this.http.get<PenaltyResponse>(`${this.studentFeeUrl}/${studentId}/penalties`);
   }
 
+  collectPenalty(penaltyId: number, request: CollectPenaltyRequest): Observable<CollectPenaltyResponse> {
+    return this.http.post<CollectPenaltyResponse>(`${this.studentFeeUrl}/penalties/${penaltyId}/collect`, request);
+  }
+
   /** Current authenticated student's own semester-wise fee breakdown (self-service portal) --
    *  never a client-supplied studentId. `null` (204) when unlinked or not yet finalized, both
    *  real non-error states for a newly admitted student. */
@@ -158,14 +163,16 @@ export class FinanceService {
     if (p.academicYear && p.academicYear !== 'ALL')   params = params.set('academicYear', p.academicYear);
     if (p.yearOfStudy != null)                        params = params.set('yearOfStudy', p.yearOfStudy);
     if (p.allocationStatus && p.allocationStatus !== 'ALL') params = params.set('allocationStatus', p.allocationStatus);
+    if (p.studentStatus)                              params = params.set('studentStatus', p.studentStatus);
     return this.http.get<Page<StudentFeeSummary>>(`${this.studentFeeUrl}/explorer`, { params });
   }
 
-  /** Distinct Program/Academic Year/Year-of-study dropdown values across every student — not
-   *  scoped to whatever page of results happens to be loaded. */
-  getFeeExplorerFilterOptions(): Observable<{ programs: string[]; academicYears: string[]; yearsOfStudy: number[] }> {
+  /** Distinct Program/Academic Year/Year-of-study dropdown values scoped to the active studentStatus. */
+  getFeeExplorerFilterOptions(studentStatus?: string | null): Observable<{ programs: string[]; academicYears: string[]; yearsOfStudy: number[] }> {
+    let params = new HttpParams();
+    if (studentStatus) params = params.set('studentStatus', studentStatus);
     return this.http.get<{ programs: string[]; academicYears: string[]; yearsOfStudy: number[] }>(
-      `${this.studentFeeUrl}/explorer/filter-options`);
+      `${this.studentFeeUrl}/explorer/filter-options`, { params });
   }
 
   exportFeeExplorer(
@@ -176,6 +183,7 @@ export class FinanceService {
       academicYear?: string | null;
       yearOfStudy?: number | null;
       allocationStatus?: string | null;
+      studentStatus?: string | null;
       sort?: string | null;
       direction?: string | null;
     } = {},
@@ -186,6 +194,7 @@ export class FinanceService {
     if (filters.academicYear && filters.academicYear !== 'ALL') params = params.set('academicYear', filters.academicYear);
     if (filters.yearOfStudy != null)                           params = params.set('yearOfStudy', filters.yearOfStudy);
     if (filters.allocationStatus && filters.allocationStatus !== 'ALL') params = params.set('allocationStatus', filters.allocationStatus);
+    if (filters.studentStatus)                                 params = params.set('studentStatus', filters.studentStatus);
     if (filters.sort)      params = params.set('sort', filters.sort);
     if (filters.direction) params = params.set('direction', filters.direction);
     return this.http.get(`${this.studentFeeUrl}/explorer/export`, { params, responseType: 'blob' });
@@ -201,6 +210,7 @@ export class FinanceService {
       academicYear?: string | null;
       yearOfStudy?: number | null;
       allocationStatus?: string | null;
+      studentStatus?: string | null;
       sort?: string | null;
       direction?: string | null;
     } = {},
@@ -211,6 +221,7 @@ export class FinanceService {
     if (filters.academicYear && filters.academicYear !== 'ALL') params = params.set('academicYear', filters.academicYear);
     if (filters.yearOfStudy != null)                           params = params.set('yearOfStudy', filters.yearOfStudy);
     if (filters.allocationStatus && filters.allocationStatus !== 'ALL') params = params.set('allocationStatus', filters.allocationStatus);
+    if (filters.studentStatus)                                 params = params.set('studentStatus', filters.studentStatus);
     if (filters.sort)      params = params.set('sort', filters.sort);
     if (filters.direction) params = params.set('direction', filters.direction);
     return this.http.get(`${this.studentFeeUrl}/explorer/export/semester-wise`, { params, responseType: 'blob' });
@@ -234,22 +245,33 @@ export class FinanceService {
   }
 
   getUnifiedReceiptsPage(p: {
-    search?: string; paymentMode?: string; payerType?: string;
+    search?: string; paymentMode?: string; payerType?: string; instrumentStatus?: string;
     fromDate?: string; toDate?: string; page?: number; size?: number; sort?: string;
   }): Observable<Page<UnifiedReceiptSummary>> {
     let params = new HttpParams().set('page', p.page ?? 0).set('size', p.size ?? 25);
-    if (p.search)      params = params.set('search', p.search);
-    if (p.paymentMode) params = params.set('paymentMode', p.paymentMode);
-    if (p.payerType)   params = params.set('payerType', p.payerType);
-    if (p.fromDate)    params = params.set('fromDate', p.fromDate);
-    if (p.toDate)      params = params.set('toDate', p.toDate);
-    if (p.sort)        params = params.set('sort', p.sort);
+    if (p.search)           params = params.set('search', p.search);
+    if (p.paymentMode)      params = params.set('paymentMode', p.paymentMode);
+    if (p.payerType)        params = params.set('payerType', p.payerType);
+    if (p.instrumentStatus) params = params.set('instrumentStatus', p.instrumentStatus);
+    if (p.fromDate)         params = params.set('fromDate', p.fromDate);
+    if (p.toDate)           params = params.set('toDate', p.toDate);
+    if (p.sort)             params = params.set('sort', p.sort);
     return this.http.get<Page<UnifiedReceiptSummary>>(`${environment.apiUrl}/receipts`, { params });
   }
 
   /** Returns a single receipt by its receipt number. Backed by GET /api/v1/receipts/{receiptNumber}. */
   getReceiptByNumber(receiptNumber: string): Observable<UnifiedReceiptSummary> {
     return this.http.get<UnifiedReceiptSummary>(`${environment.apiUrl}/receipts/${encodeURIComponent(receiptNumber)}`);
+  }
+
+  /** Audited waiver of an unpaid late-fee penalty (requires FEE_PENALTY_WAIVE). */
+  waivePenalty(penaltyId: number, reason: string): Observable<PenaltyResponse> {
+    return this.http.post<PenaltyResponse>(`${this.studentFeeUrl}/penalties/${penaltyId}/waive`, { reason });
+  }
+
+  /** Student self-service: current authenticated student's Cheque/DD instruments. */
+  getMyInstruments(): Observable<import('./instruments/payment-instrument.model').PaymentInstrumentSummary[]> {
+    return this.http.get<import('./instruments/payment-instrument.model').PaymentInstrumentSummary[]>(`${this.studentFeeUrl}/my/instruments`);
   }
 
   /** Unified refund initiation — works for STUDENT and ENQUIRY receipts. */
@@ -285,18 +307,20 @@ export class FinanceService {
     format: 'excel' | 'pdf',
     filters: {
       search?: string | null; paymentMode?: string | null; payerType?: string | null;
+      instrumentStatus?: string | null;
       fromDate?: string | null; toDate?: string | null;
       sort?: string | null; direction?: string | null;
     } = {},
   ): Observable<Blob> {
     let params = new HttpParams().set('format', format);
-    if (filters.search)      params = params.set('search', filters.search);
-    if (filters.paymentMode) params = params.set('paymentMode', filters.paymentMode);
-    if (filters.payerType)   params = params.set('payerType', filters.payerType);
-    if (filters.fromDate)    params = params.set('fromDate', filters.fromDate);
-    if (filters.toDate)      params = params.set('toDate', filters.toDate);
-    if (filters.sort)        params = params.set('sort', filters.sort);
-    if (filters.direction)   params = params.set('direction', filters.direction);
+    if (filters.search)           params = params.set('search', filters.search);
+    if (filters.paymentMode)      params = params.set('paymentMode', filters.paymentMode);
+    if (filters.payerType)        params = params.set('payerType', filters.payerType);
+    if (filters.instrumentStatus) params = params.set('instrumentStatus', filters.instrumentStatus);
+    if (filters.fromDate)         params = params.set('fromDate', filters.fromDate);
+    if (filters.toDate)           params = params.set('toDate', filters.toDate);
+    if (filters.sort)             params = params.set('sort', filters.sort);
+    if (filters.direction)        params = params.set('direction', filters.direction);
     return this.http.get(`${environment.apiUrl}/receipts/export`, { params, responseType: 'blob' });
   }
 

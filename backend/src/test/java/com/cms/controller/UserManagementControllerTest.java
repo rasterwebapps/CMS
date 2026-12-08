@@ -219,5 +219,30 @@ class UserManagementControllerTest {
                 .with(jwt().jwt(j -> j.claim("preferred_username", "admin"))))
             .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void shouldRequireGranularPermissionsOnWriteEndpoints() throws Exception {
+        var createAnn = UserManagementController.class
+            .getMethod("createUser", CreateUserRequest.class, org.springframework.security.oauth2.jwt.Jwt.class)
+            .getAnnotation(org.springframework.security.access.prepost.PreAuthorize.class);
+        var updateAnn = UserManagementController.class
+            .getMethod("updateUser", Long.class, UpdateUserRequest.class, org.springframework.security.oauth2.jwt.Jwt.class)
+            .getAnnotation(org.springframework.security.access.prepost.PreAuthorize.class);
+        var deactivateAnn = UserManagementController.class
+            .getMethod("deactivateUser", Long.class, org.springframework.security.oauth2.jwt.Jwt.class)
+            .getAnnotation(org.springframework.security.access.prepost.PreAuthorize.class);
+        var reactivateAnn = UserManagementController.class
+            .getMethod("reactivateUser", Long.class, org.springframework.security.oauth2.jwt.Jwt.class)
+            .getAnnotation(org.springframework.security.access.prepost.PreAuthorize.class);
+
+        org.assertj.core.api.Assertions.assertThat(createAnn).isNotNull();
+        org.assertj.core.api.Assertions.assertThat(createAnn.value()).isEqualTo("@perm.has('USER_CREATE')");
+        org.assertj.core.api.Assertions.assertThat(updateAnn).isNotNull();
+        org.assertj.core.api.Assertions.assertThat(updateAnn.value()).isEqualTo("@perm.has('USER_EDIT')");
+        org.assertj.core.api.Assertions.assertThat(deactivateAnn).isNotNull();
+        org.assertj.core.api.Assertions.assertThat(deactivateAnn.value()).isEqualTo("@perm.has('USER_DEACTIVATE')");
+        org.assertj.core.api.Assertions.assertThat(reactivateAnn).isNotNull();
+        org.assertj.core.api.Assertions.assertThat(reactivateAnn.value()).isEqualTo("@perm.has('USER_DEACTIVATE')");
+    }
 }
 

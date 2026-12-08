@@ -46,6 +46,9 @@ public class UnifiedReceiptService {
     private final StudentRepository studentRepository;
     private final EnquiryRepository enquiryRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cms.repository.PaymentInstrumentRepository paymentInstrumentRepository;
+
     public UnifiedReceiptService(PaymentReceiptRepository receiptRepository,
                                   FeeRefundRepository refundRepository,
                                   ApplicationNumberSequenceService numberSequenceService,
@@ -74,6 +77,11 @@ public class UnifiedReceiptService {
     }
 
     @Transactional
+    public String generateReceiptNumber(LocalDate businessDate) {
+        return numberSequenceService.nextReceiptNumber(businessDate);
+    }
+
+    @Transactional
     public String generateRefundNumber() {
         return generateRefundNumber(LocalDate.now().getYear());
     }
@@ -95,13 +103,64 @@ public class UnifiedReceiptService {
                                     String transactionReference, String remarks,
                                     String installmentsCovered, String collectedBy,
                                     String feeCategory) {
+        saveStudentReceipt(receiptNumber, studentId, studentName, rollNumber, admissionNumber,
+            programName, amountPaid, paymentDate, paymentMode, transactionReference, remarks,
+            installmentsCovered, collectedBy, feeCategory, null, null, null, null, null, null);
+    }
+
+    @Transactional
+    public void saveStudentReceipt(String receiptNumber,
+                                    Long studentId, String studentName, String rollNumber, String admissionNumber,
+                                    String programName, BigDecimal amountPaid,
+                                    LocalDate paymentDate, String paymentMode,
+                                    String transactionReference, String remarks,
+                                    String installmentsCovered, String collectedBy,
+                                    String feeCategory, Long collectedByUserId, Long issuedUnderOverrideId,
+                                    String instrumentBankName, String instrumentBranch,
+                                    LocalDate instrumentDate, String drawerName) {
         PaymentReceipt receipt = new PaymentReceipt(
             receiptNumber, "STUDENT", studentId,
             studentName, rollNumber, admissionNumber, programName,
             amountPaid, paymentDate, paymentMode,
             transactionReference, remarks, installmentsCovered, collectedBy);
         receipt.setFeeCategory(feeCategory);
+        applySettlementAndInstrumentMetadata(receipt, paymentMode, collectedByUserId, collectedBy,
+            issuedUnderOverrideId, instrumentBankName, instrumentBranch, instrumentDate, drawerName, studentName);
         receiptRepository.save(receipt);
+    }
+
+    @Transactional
+    public PaymentReceipt saveClearedInstrumentReceipt(
+            String receiptNumber,
+            Long studentId, String studentName, String rollNumber, String admissionNumber,
+            String programName, BigDecimal amountPaid,
+            LocalDate bankValueDate, String paymentMode,
+            String transactionReference, String remarks,
+            String installmentsCovered, String collectedBy,
+            String feeCategory, Long collectedByUserId, Long issuedUnderOverrideId,
+            String instrumentBankName, String instrumentBranch,
+            LocalDate instrumentDate, String drawerName,
+            Long paymentInstrumentId, Long settlementBatchId) {
+        PaymentReceipt receipt = new PaymentReceipt(
+            receiptNumber, "STUDENT", studentId,
+            studentName, rollNumber, admissionNumber, programName,
+            amountPaid, bankValueDate, paymentMode,
+            transactionReference, remarks, installmentsCovered, collectedBy);
+        receipt.setFeeCategory(feeCategory);
+        receipt.setCollectedByUserId(collectedByUserId);
+        receipt.setCurrentCustodianUserId(collectedByUserId);
+        receipt.setCurrentCustodianName(collectedBy);
+        receipt.setIssuedUnderOverrideId(issuedUnderOverrideId);
+        receipt.setSettlementStatus("BANK_DEPOSITED");
+        receipt.setSettlementBatchId(settlementBatchId);
+        receipt.setInstrumentBankName(instrumentBankName != null && !instrumentBankName.isBlank() ? instrumentBankName.trim() : null);
+        receipt.setInstrumentBranch(instrumentBranch != null && !instrumentBranch.isBlank() ? instrumentBranch.trim() : null);
+        receipt.setInstrumentDate(instrumentDate);
+        receipt.setDrawerName(drawerName != null && !drawerName.isBlank() ? drawerName.trim() : studentName);
+        receipt.setInstrumentStatus("CLEARED");
+        receipt.setClearedAt(java.time.Instant.now());
+        receipt.setPaymentInstrumentId(paymentInstrumentId);
+        return receiptRepository.save(receipt);
     }
 
     /**
@@ -115,24 +174,73 @@ public class UnifiedReceiptService {
                                     String transactionReference, String remarks,
                                     String installmentsCovered, String collectedBy,
                                     String feeCategory) {
+        saveEnquiryReceipt(receiptNumber, enquiryId, enquiryName, programName, amountPaid,
+            paymentDate, paymentMode, transactionReference, remarks, installmentsCovered,
+            collectedBy, feeCategory, null, null);
+    }
+
+    @Transactional
+    public void saveEnquiryReceipt(String receiptNumber,
+                                    Long enquiryId, String enquiryName, String programName,
+                                    BigDecimal amountPaid, LocalDate paymentDate, String paymentMode,
+                                    String transactionReference, String remarks,
+                                    String installmentsCovered, String collectedBy,
+                                    String feeCategory, Long collectedByUserId, Long issuedUnderOverrideId) {
         PaymentReceipt receipt = new PaymentReceipt(
             receiptNumber, "ENQUIRY", enquiryId,
             enquiryName, null, programName,
             amountPaid, paymentDate, paymentMode,
             transactionReference, remarks, installmentsCovered, collectedBy);
         receipt.setFeeCategory(feeCategory);
+        applySettlementAndInstrumentMetadata(receipt, paymentMode, collectedByUserId, collectedBy,
+            issuedUnderOverrideId, null, null, null, null, enquiryName);
         receiptRepository.save(receipt);
+    }
+
+    private void applySettlementAndInstrumentMetadata(PaymentReceipt receipt, String paymentMode,
+                                                       Long collectedByUserId, String collectedBy,
+                                                       Long issuedUnderOverrideId,
+                                                       String instrumentBankName, String instrumentBranch,
+                                                       LocalDate instrumentDate, String drawerName,
+                                                       String defaultDrawerName) {
+        receipt.setCollectedByUserId(collectedByUserId);
+        receipt.setCurrentCustodianUserId(collectedByUserId);
+        receipt.setCurrentCustodianName(collectedBy);
+        receipt.setIssuedUnderOverrideId(issuedUnderOverrideId);
+
+        if ("CASH".equals(paymentMode) || "CHEQUE".equals(paymentMode) || "DEMAND_DRAFT".equals(paymentMode)) {
+            receipt.setSettlementStatus("UNSETTLED");
+        } else {
+            receipt.setSettlementStatus("NOT_APPLICABLE");
+        }
+
+        if ("CHEQUE".equals(paymentMode) || "DEMAND_DRAFT".equals(paymentMode)) {
+            receipt.setInstrumentStatus("PENDING_CLEARANCE");
+            receipt.setInstrumentBankName(instrumentBankName != null && !instrumentBankName.isBlank() ? instrumentBankName.trim() : null);
+            receipt.setInstrumentBranch(instrumentBranch != null && !instrumentBranch.isBlank() ? instrumentBranch.trim() : null);
+            receipt.setInstrumentDate(instrumentDate);
+            receipt.setDrawerName(drawerName != null && !drawerName.isBlank() ? drawerName.trim() : defaultDrawerName);
+        } else {
+            receipt.setInstrumentStatus("NOT_APPLICABLE");
+        }
     }
 
     public Page<UnifiedReceiptResponse> getPaymentsPage(
             String search, String paymentMode, String payerType,
             LocalDate fromDate, LocalDate toDate, Pageable pageable) {
+        return getPaymentsPage(search, paymentMode, payerType, null, fromDate, toDate, pageable);
+    }
+
+    public Page<UnifiedReceiptResponse> getPaymentsPage(
+            String search, String paymentMode, String payerType, String instrumentStatus,
+            LocalDate fromDate, LocalDate toDate, Pageable pageable) {
         Specification<PaymentReceipt> spec = Specification.where(null);
-        if (search != null && search.length() >= 2)   spec = spec.and(PaymentReceiptSpecification.bySearch(search));
-        if (paymentMode != null && !paymentMode.isBlank()) spec = spec.and(PaymentReceiptSpecification.byPaymentMode(paymentMode));
-        if (payerType != null && !payerType.isBlank())     spec = spec.and(PaymentReceiptSpecification.byPayerType(payerType));
-        if (fromDate != null)                              spec = spec.and(PaymentReceiptSpecification.byDateFrom(fromDate));
-        if (toDate != null)                                spec = spec.and(PaymentReceiptSpecification.byDateTo(toDate));
+        if (search != null && search.length() >= 2)            spec = spec.and(PaymentReceiptSpecification.bySearch(search));
+        if (paymentMode != null && !paymentMode.isBlank())     spec = spec.and(PaymentReceiptSpecification.byPaymentMode(paymentMode));
+        if (payerType != null && !payerType.isBlank())         spec = spec.and(PaymentReceiptSpecification.byPayerType(payerType));
+        if (instrumentStatus != null && !instrumentStatus.isBlank()) spec = spec.and(PaymentReceiptSpecification.byInstrumentStatus(instrumentStatus));
+        if (fromDate != null)                                  spec = spec.and(PaymentReceiptSpecification.byDateFrom(fromDate));
+        if (toDate != null)                                    spec = spec.and(PaymentReceiptSpecification.byDateTo(toDate));
 
         Page<PaymentReceipt> page = receiptRepository.findAll(spec, pageable);
         Map<String, String> refundStatusByReceipt = getActiveRefundStatusByReceipt();
@@ -155,12 +263,19 @@ public class UnifiedReceiptService {
     public List<UnifiedReceiptResponse> getPaymentsAll(
             String search, String paymentMode, String payerType,
             LocalDate fromDate, LocalDate toDate, Sort sort) {
+        return getPaymentsAll(search, paymentMode, payerType, null, fromDate, toDate, sort);
+    }
+
+    public List<UnifiedReceiptResponse> getPaymentsAll(
+            String search, String paymentMode, String payerType, String instrumentStatus,
+            LocalDate fromDate, LocalDate toDate, Sort sort) {
         Specification<PaymentReceipt> spec = Specification.where(null);
-        if (search != null && search.length() >= 2)        spec = spec.and(PaymentReceiptSpecification.bySearch(search));
-        if (paymentMode != null && !paymentMode.isBlank()) spec = spec.and(PaymentReceiptSpecification.byPaymentMode(paymentMode));
-        if (payerType != null && !payerType.isBlank())     spec = spec.and(PaymentReceiptSpecification.byPayerType(payerType));
-        if (fromDate != null)                              spec = spec.and(PaymentReceiptSpecification.byDateFrom(fromDate));
-        if (toDate != null)                                spec = spec.and(PaymentReceiptSpecification.byDateTo(toDate));
+        if (search != null && search.length() >= 2)            spec = spec.and(PaymentReceiptSpecification.bySearch(search));
+        if (paymentMode != null && !paymentMode.isBlank())     spec = spec.and(PaymentReceiptSpecification.byPaymentMode(paymentMode));
+        if (payerType != null && !payerType.isBlank())         spec = spec.and(PaymentReceiptSpecification.byPayerType(payerType));
+        if (instrumentStatus != null && !instrumentStatus.isBlank()) spec = spec.and(PaymentReceiptSpecification.byInstrumentStatus(instrumentStatus));
+        if (fromDate != null)                                  spec = spec.and(PaymentReceiptSpecification.byDateFrom(fromDate));
+        if (toDate != null)                                    spec = spec.and(PaymentReceiptSpecification.byDateTo(toDate));
 
         List<PaymentReceipt> receipts = receiptRepository.findAll(spec, sort);
         Map<String, String> refundStatusByReceipt = getActiveRefundStatusByReceipt();
@@ -270,6 +385,15 @@ public class UnifiedReceiptService {
     }
 
     private UnifiedReceiptResponse toResponse(PaymentReceipt r, String receiptType, String refundStatus, YearTag yearTag) {
+        String ackNumber = null;
+        LocalDate submittedDate = null;
+        if (r.getPaymentInstrumentId() != null && paymentInstrumentRepository != null) {
+            var instOpt = paymentInstrumentRepository.findById(r.getPaymentInstrumentId());
+            if (instOpt.isPresent()) {
+                ackNumber = instOpt.get().getAcknowledgmentNumber();
+                submittedDate = instOpt.get().getSubmittedDate();
+            }
+        }
         return new UnifiedReceiptResponse(
             r.getId(), r.getReceiptNumber(),
             r.getPayerType(), r.getPayerId(), r.getPayerName(),
@@ -280,7 +404,17 @@ public class UnifiedReceiptService {
             r.getInstallmentsCovered(), r.getCollectedBy(), r.getFeeCategory(),
             r.getCreatedAt(), receiptType,
             "APPROVED".equals(refundStatus),
-            refundStatus);
+            refundStatus,
+            r.getSettlementStatus(),
+            r.getInstrumentBankName(),
+            r.getInstrumentBranch(),
+            r.getInstrumentDate(),
+            r.getDrawerName(),
+            r.getInstrumentStatus(),
+            r.getBounceReason(),
+            r.getBankReturnMemoRef(),
+            ackNumber,
+            submittedDate);
     }
 
     private UnifiedReceiptResponse toRefundResponse(FeeRefund r, Map<Long, YearTag> studentYears, Map<Long, YearTag> enquiryYears) {

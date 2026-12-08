@@ -43,4 +43,12 @@ public interface AdmissionRepository extends JpaRepository<Admission, Long>, Jpa
            "LEFT JOIN FETCH a.joiningAcademicYear " +
            "WHERE a.id IN :ids")
     List<Admission> findByIdInWithRelations(@Param("ids") Collection<Long> ids);
+
+    @Query("SELECT DISTINCT ay.name FROM Admission a JOIN a.joiningAcademicYear ay WHERE ay.name IS NOT NULL")
+    List<String> findDistinctJoiningAcademicYears();
+
+    @Query("SELECT DISTINCT ay.name FROM Admission a JOIN a.student s JOIN a.joiningAcademicYear ay " +
+           "WHERE s.status IN :statuses AND ay.name IS NOT NULL")
+    List<String> findDistinctJoiningAcademicYearsByStudentStatusIn(
+            @Param("statuses") Collection<com.cms.model.enums.StudentStatus> statuses);
 }

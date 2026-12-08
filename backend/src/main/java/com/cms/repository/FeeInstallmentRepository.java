@@ -1,6 +1,8 @@
 package com.cms.repository;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,6 +22,15 @@ public interface FeeInstallmentRepository extends JpaRepository<FeeInstallment, 
     @Query("SELECT COALESCE(SUM(fi.amountPaid), 0) FROM FeeInstallment fi " +
            "WHERE fi.semesterFee.id = :semesterFeeId AND fi.refundedAt IS NULL")
     BigDecimal sumAmountPaidBySemesterFeeId(@Param("semesterFeeId") Long semesterFeeId);
+
+    @Query("SELECT MAX(fi.paymentDate) FROM FeeInstallment fi " +
+           "WHERE fi.semesterFee.id = :semesterFeeId AND fi.refundedAt IS NULL")
+    LocalDate findMaxPaymentDateBySemesterFeeId(@Param("semesterFeeId") Long semesterFeeId);
+
+    @Query("SELECT fi.semesterFee.id, COALESCE(SUM(fi.amountPaid), 0) FROM FeeInstallment fi " +
+           "WHERE fi.semesterFee.id IN :semesterFeeIds AND fi.refundedAt IS NULL " +
+           "GROUP BY fi.semesterFee.id")
+    List<Object[]> sumAmountPaidGroupedBySemesterFeeIds(@Param("semesterFeeIds") Collection<Long> semesterFeeIds);
 
     @Query("SELECT fi FROM FeeInstallment fi WHERE fi.student.id = :studentId " +
            "ORDER BY fi.paymentDate DESC, fi.id DESC")

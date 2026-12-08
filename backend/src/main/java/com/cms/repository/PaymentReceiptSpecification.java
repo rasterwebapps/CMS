@@ -16,7 +16,10 @@ public final class PaymentReceiptSpecification {
                 cb.like(cb.lower(root.get("payerName")), pattern),
                 cb.like(cb.lower(root.get("receiptNumber")), pattern),
                 cb.like(cb.lower(cb.coalesce(root.get("payerIdentifier"), "")), pattern),
-                cb.like(cb.lower(cb.coalesce(root.get("admissionNumber"), "")), pattern)
+                cb.like(cb.lower(cb.coalesce(root.get("admissionNumber"), "")), pattern),
+                cb.like(cb.lower(cb.coalesce(root.get("transactionReference"), "")), pattern),
+                cb.like(cb.lower(cb.coalesce(root.get("instrumentBankName"), "")), pattern),
+                cb.like(cb.lower(cb.coalesce(root.get("drawerName"), "")), pattern)
             );
         };
     }
@@ -35,5 +38,9 @@ public final class PaymentReceiptSpecification {
 
     public static Specification<PaymentReceipt> byDateTo(LocalDate to) {
         return (root, query, cb) -> cb.lessThanOrEqualTo(root.get("paymentDate"), to);
+    }
+
+    public static Specification<PaymentReceipt> byInstrumentStatus(String instrumentStatus) {
+        return (root, query, cb) -> cb.equal(root.get("instrumentStatus"), instrumentStatus);
     }
 }

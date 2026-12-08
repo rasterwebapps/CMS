@@ -143,7 +143,7 @@ public class PermissionController {
         int callerLevel = resolveHierarchyLevel(jwt);
         java.util.Set<String> heldCodes = userPermissionService.getPermissions(username);
         List<PermissionDetail> details = permissionRepository.findAll().stream()
-            .filter(p -> Permission.tierAllowsLevel(p.getTier(), callerLevel))
+            .filter(p -> Permission.tierAllowsDelegate(p.getTier(), callerLevel))
             .filter(p -> heldCodes.contains(p.getCode()))
             .sorted(java.util.Comparator.comparing(Permission::getCategory)
                 .thenComparing(Permission::getCode))
@@ -169,7 +169,7 @@ public class PermissionController {
                 .orElseThrow(() -> new ResourceNotFoundException("Permission not found with id: " + change.id()));
 
             List<ImpactedRole> impacted = appRoleRepository.findByPermissionCode(perm.getCode()).stream()
-                .filter(role -> !Permission.tierAllowsLevel(change.tier(), role.getHierarchyLevel()))
+                .filter(role -> !Permission.tierAllowsHold(change.tier(), role.getHierarchyLevel()))
                 .map(role -> new ImpactedRole(role.getId(), role.getName(), role.getDisplayName(),
                     appUserRepository.countByAppRoleId(role.getId())))
                 .toList();
@@ -184,8 +184,8 @@ public class PermissionController {
 
     /**
      * Updates the tier of a single permission. Requires PERMISSION_TIER_MANAGE (DEV_ADMIN only).
-     * Any role currently holding this permission that no longer qualifies for the new tier
-     * (per {@link Permission#tierAllowsLevel}) has it revoked immediately as part of the same
+     * Any role currently holding this permission that no longer qualifies to hold the new tier
+     * (per {@link Permission#tierAllowsHold}) has it revoked immediately as part of the same
      * change — a role's held permissions always reflect its current tier eligibility, rather
      * than silently drifting out of sync until someone next edits that role. Both the tier
      * change and each auto-revoke are audit-logged.
@@ -214,7 +214,7 @@ public class PermissionController {
 
         if (previousTier != request.tier()) {
             for (AppRole role : appRoleRepository.findByPermissionCode(perm.getCode())) {
-                if (!Permission.tierAllowsLevel(request.tier(), role.getHierarchyLevel())) {
+                if (!Permission.tierAllowsHold(request.tier(), role.getHierarchyLevel())) {
                     role.getPermissions().removeIf(p -> p.getId().equals(perm.getId()));
                     appRoleRepository.save(role);
                     auditLogService.record(actor, "PERMISSION_AUTO_REVOKED", "AppRole",

@@ -104,7 +104,7 @@
         class="search-bar__input"
         [value]="searchValue()"
         (input)="onSearch($event)"
-        placeholder="Search by receipt, name, roll or admission no."
+        placeholder="Search by receipt, cheque/UTR no., bank, drawer, name, roll or admission no."
         type="text"
         aria-label="Search receipts"
       />
@@ -129,6 +129,12 @@
       label="All Types" ariaLabel="Filter by payer type" searchPlaceholder="Search types…"
       [fetchPage]="payerTypeFetchPage"
       [selectedValue]="selectedType() || null" (selectedValueChange)="onPayerTypeFilterChange($event)"
+    />
+
+    <cms-infinite-select
+      label="Cheque Status" ariaLabel="Filter by cheque status" searchPlaceholder="Search status…"
+      [fetchPage]="instrumentStatusFetchPage"
+      [selectedValue]="selectedInstrumentStatus() || null" (selectedValueChange)="onInstrumentStatusFilterChange($event)"
     />
 
     <div class="date-range-group">
@@ -189,10 +195,30 @@
           <td mat-cell *matCellDef="let row">
             <div class="receipt-code-cell">
               <span class="cell-code">{{ row.receiptNumber }}</span>
+              @if (row.feeCategory === 'LATE_FEE') {
+                <span class="cms-badge cms-badge--soft-amber receipt-status-chip">Late Fee</span>
+              }
               @if (row.refundStatus === 'PENDING') {
                 <span class="cms-badge cms-badge--soft-amber receipt-status-chip">Refund Pending</span>
               } @else if (row.refunded || row.refundStatus === 'APPROVED') {
                 <span class="cms-badge cms-badge--soft-green receipt-status-chip">Refunded</span>
+              }
+              @if (row.instrumentStatus === 'BOUNCED') {
+                <span class="cms-badge cms-badge--soft-red receipt-status-chip">Cheque Bounced</span>
+              } @else if (row.instrumentStatus === 'PENDING_CLEARANCE') {
+                <span class="cms-badge cms-badge--soft-amber receipt-status-chip">Pending Clearance</span>
+              } @else if (row.instrumentStatus === 'CLEARED') {
+                <span class="cms-badge cms-badge--soft-green receipt-status-chip"
+                      [matTooltip]="row.acknowledgmentNumber ? ('Cleared from ' + row.acknowledgmentNumber + (row.submittedDate ? ' (Submitted ' + row.submittedDate + ')' : '')) : 'Cheque Cleared'">
+                  {{ row.paymentMode === 'DEMAND_DRAFT' ? 'DD Cleared' : 'Cheque Cleared' }}
+                </span>
+              }
+              @if (row.settlementStatus && row.settlementStatus !== 'NOT_APPLICABLE') {
+                <span class="cms-badge receipt-status-chip"
+                      [class.cms-badge--soft-green]="row.settlementStatus === 'BANK_DEPOSITED' || row.settlementStatus === 'SETTLED'"
+                      [class.cms-badge--soft-amber]="row.settlementStatus === 'UNSETTLED' || row.settlementStatus === 'IN_SETTLEMENT' || row.settlementStatus === 'PENDING_PEER_HANDOVER'">
+                  {{ row.settlementStatus.replace('_', ' ') }}
+                </span>
               }
             </div>
           </td>
@@ -277,20 +303,22 @@
           <th mat-header-cell *matHeaderCellDef class="actions-header"></th>
           <td mat-cell *matCellDef="let row">
             <div class="row-actions">
-              <cms-row-action-btn
-                variant="danger" [iconOnly]="true"
-                [disabled]="!canInitiateRefund(row)"
-                [tooltip]="canInitiateRefund(row) ? 'Request Refund' : getRefundBlockReason(row)"
-                ariaLabel="Request refund for this receipt"
-                (clicked)="startRefund(row)">
-                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15"
-                     viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                     aria-hidden="true">
-                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-                  <path d="M3 3v5h5"/>
-                </svg>
-              </cms-row-action-btn>
+              @if (canRequestRefund()) {
+                <cms-row-action-btn
+                  variant="danger" [iconOnly]="true"
+                  [disabled]="!canInitiateRefund(row)"
+                  [tooltip]="canInitiateRefund(row) ? 'Request Refund' : getRefundBlockReason(row)"
+                  ariaLabel="Request refund for this receipt"
+                  (clicked)="startRefund(row)">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15"
+                       viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                       stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                       aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                  </svg>
+                </cms-row-action-btn>
+              }
               <cms-row-action-btn
                 variant="danger" [iconOnly]="true"
                 tooltip="Download PDF"

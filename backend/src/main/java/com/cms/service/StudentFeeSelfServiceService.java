@@ -47,6 +47,9 @@ public class StudentFeeSelfServiceService {
     private final PaymentCollectionService paymentCollectionService;
     private final PenaltyCalculationService penaltyCalculationService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PaymentInstrumentService paymentInstrumentService;
+
     public StudentFeeSelfServiceService(AppUserRepository appUserRepository,
                                          FeeFinalizationService feeFinalizationService,
                                          PaymentCollectionService paymentCollectionService,
@@ -75,6 +78,14 @@ public class StudentFeeSelfServiceService {
     /** Outstanding late-fee penalties, same empty-not-error handling as the other two. */
     public Optional<PenaltyResponse> findMyPenalties(String keycloakUsername) {
         return resolveStudentId(keycloakUsername).flatMap(this::safeGetPenalties);
+    }
+
+    /** Student's own Cheque/DD instruments (in clearance, cleared, bounced, returned). */
+    public List<com.cms.dto.PaymentInstrumentDtos.PaymentInstrumentSummaryDto> findMyInstruments(String keycloakUsername) {
+        if (paymentInstrumentService == null) return List.of();
+        return resolveStudentId(keycloakUsername)
+            .map(paymentInstrumentService::getStudentInstruments)
+            .orElse(List.of());
     }
 
     private Optional<StudentFeeAllocationResponse> safeGetSummary(Long studentId) {
