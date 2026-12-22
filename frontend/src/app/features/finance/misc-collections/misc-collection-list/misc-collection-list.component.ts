@@ -9,6 +9,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { InrPipe } from '../../../../shared/pipes/inr.pipe';
 import { AppDatePipe } from '../../../../shared/pipes/app-date.pipe';
 import { CmsFlyoutPanelComponent } from '../../../../shared/flyout-panel/flyout-panel.component';
+import { CmsDateInputComponent } from '../../../../shared/date-input/date-input.component';
 import { ToastService } from '../../../../core/toast/toast.service';
 import { PermissionService } from '../../../../core/permissions/permission.service';
 import { ProgramService } from '../../../program/program.service';
@@ -55,6 +56,7 @@ interface ChecklistRow {
     InrPipe,
     AppDatePipe,
     CmsFlyoutPanelComponent,
+    CmsDateInputComponent,
   ],
   templateUrl: './misc-collection-list.component.html',
   styleUrl: './misc-collection-list.component.scss',

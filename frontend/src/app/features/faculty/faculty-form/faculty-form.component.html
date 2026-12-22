@@ -200,8 +200,8 @@
             <div class="field-row">
               <div class="field-group">
                 <label for="fac-joining" class="field-label">Joining Date <span class="required-star">*</span></label>
-                <input id="fac-joining" type="date" class="field-input" formControlName="joiningDate"
-                  [class.field-input--error]="form.get('joiningDate')?.invalid && form.get('joiningDate')?.touched" />
+                <cms-date-input inputId="fac-joining" formControlName="joiningDate"
+                  [invalid]="!!(form.get('joiningDate')?.invalid && form.get('joiningDate')?.touched)" />
                 @if (form.get('joiningDate')?.invalid && form.get('joiningDate')?.touched) {
                   <p class="field-error">{{ getErrorMessage('joiningDate') }}</p>
                 }
@@ -260,7 +260,7 @@
             <div class="field-row">
               <div class="field-group">
                 <label for="fac-dob" class="field-label">Date of Birth</label>
-                <input id="fac-dob" type="date" class="field-input" formControlName="dateOfBirth" />
+                <cms-date-input inputId="fac-dob" formControlName="dateOfBirth" />
               </div>
               <div class="field-group">
                 <label for="fac-gender" class="field-label">Gender</label>

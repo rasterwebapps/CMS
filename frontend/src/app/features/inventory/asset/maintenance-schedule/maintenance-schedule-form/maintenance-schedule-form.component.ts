@@ -11,6 +11,7 @@ import { Asset } from '../../asset.model';
 import { ToastService } from '../../../../../core/toast/toast.service';
 import { scrollToFirstInvalid } from '../../../../../shared/utils/scroll-to-invalid';
 import { cmsFieldError } from '../../../../../shared/validators/cms-validators';
+import { CmsDateInputComponent } from '../../../../../shared/date-input/date-input.component';
 
 @Component({
   selector: 'app-maintenance-schedule-form',
@@ -20,6 +21,7 @@ import { cmsFieldError } from '../../../../../shared/validators/cms-validators';
     ReactiveFormsModule,
     MatButtonModule,
     MatProgressSpinnerModule,
+    CmsDateInputComponent,
   ],
   templateUrl: './maintenance-schedule-form.component.html',
   styleUrl: './maintenance-schedule-form.component.scss',

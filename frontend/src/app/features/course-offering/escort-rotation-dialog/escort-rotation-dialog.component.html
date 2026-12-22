@@ -54,7 +54,7 @@
       </ul>
       <div class="field-group">
         <label for="erd-anchor-date" class="field-label">Anchor Date (whoever is #1 covers this week)</label>
-        <input id="erd-anchor-date" type="date" class="field-input" [ngModel]="anchorDate()"
+        <cms-date-input inputId="erd-anchor-date" [ngModel]="anchorDate()"
           (ngModelChange)="anchorDate.set($event)" />
       </div>
       <div class="erd-form-actions">

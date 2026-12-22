@@ -7,6 +7,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { CmsPreviewCardComponent } from '../../../../shared/preview-card/preview-card.component';
+import { CmsDateInputComponent } from '../../../../shared/date-input/date-input.component';
 import { ProductImagesComponent } from '../product-images/product-images.component';
 import { ProductVariantsComponent } from '../product-variant/product-variants.component';
 import { ProductService } from '../product.service';
@@ -46,6 +47,7 @@ import { uniqueFieldValidator } from '../../../../shared/validators/unique-field
     MatIconModule,
     MatProgressSpinnerModule,
     CmsPreviewCardComponent,
+    CmsDateInputComponent,
     ProductImagesComponent,
     ProductVariantsComponent,
   ],

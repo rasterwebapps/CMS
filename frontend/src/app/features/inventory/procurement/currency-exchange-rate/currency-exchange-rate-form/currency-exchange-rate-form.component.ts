@@ -12,11 +12,12 @@ import { scrollToFirstInvalid } from '../../../../../shared/utils/scroll-to-inva
 import { cmsFieldError } from '../../../../../shared/validators/cms-validators';
 import { environment } from '../../../../../../environments';
 import { uniqueFieldValidator } from '../../../../../shared/validators/unique-field.validator';
+import { CmsDateInputComponent } from '../../../../../shared/date-input/date-input.component';
 
 @Component({
   selector: 'app-currency-exchange-rate-form',
   standalone: true,
-  imports: [RouterLink, ReactiveFormsModule, MatButtonModule, MatProgressSpinnerModule],
+  imports: [RouterLink, ReactiveFormsModule, MatButtonModule, MatProgressSpinnerModule, CmsDateInputComponent],
   templateUrl: './currency-exchange-rate-form.component.html',
   styleUrl: './currency-exchange-rate-form.component.scss',
 })

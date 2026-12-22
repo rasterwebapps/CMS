@@ -157,6 +157,7 @@ export class CmsStatusBadgeComponent {
 
       // ── Past / closed-cycle states ────────────────────────────────────────
       case 'PAST':
+      case 'SUPERSEDED':
         return 'status-neutral';
 
       // ── Dropped / archived states ────────────────────────────────────────

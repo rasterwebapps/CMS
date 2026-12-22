@@ -15,6 +15,7 @@ import { CmsPreviewCardComponent } from '../../../shared/preview-card/preview-ca
 import { CmsTipsCardComponent, CmsTip } from '../../../shared/tips-card/tips-card.component';
 import { InrPipe } from '../../../shared/pipes/inr.pipe';
 import { scrollToFirstInvalid } from '../../../shared/utils/scroll-to-invalid';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 @Component({
   selector: 'app-maintenance-form',
@@ -22,7 +23,7 @@ import { scrollToFirstInvalid } from '../../../shared/utils/scroll-to-invalid';
   imports: [
     RouterLink, ReactiveFormsModule, CmsTourButtonComponent,
     MatButtonModule, MatIconModule, MatProgressSpinnerModule,
-    CmsPreviewCardComponent, CmsTipsCardComponent, InrPipe],
+    CmsPreviewCardComponent, CmsTipsCardComponent, InrPipe, CmsDateInputComponent],
   templateUrl: './maintenance-form.component.html',
   styleUrl: './maintenance-form.component.scss',
 })

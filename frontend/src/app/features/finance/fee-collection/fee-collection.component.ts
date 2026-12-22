@@ -34,6 +34,7 @@ import { PermissionService } from '../../../core/permissions/permission.service'
 
 import { ColumnResizeDirective, CmsWrapTextToggleComponent } from '../../../shared/column-resize';
 import { CmsInfiniteSelectComponent } from '../../../shared/infinite-select/infinite-select.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { InfiniteSelectValue } from '../../../shared/infinite-select/infinite-select.model';
 export type FilterType   = 'ALL' | 'ENQUIRY' | 'STUDENT';
 export type FilterStatus = 'ALL' | 'OUTSTANDING';
@@ -76,6 +77,7 @@ export interface FeeEntry {
     FeeReceiptDialogComponent,
     CmsColumnPickerComponent, ColumnResizeDirective, CmsWrapTextToggleComponent,
     CmsInfiniteSelectComponent,
+    CmsDateInputComponent,
   ],
   templateUrl: './fee-collection.component.html',
   styleUrl: './fee-collection.component.scss',

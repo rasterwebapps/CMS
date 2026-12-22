@@ -49,7 +49,7 @@ public final class ModuleRegistry {
                 "STUDENT_VIEW", "STUDENT_CREATE", "STUDENT_EDIT", "STUDENT_DELETE",
                 "STUDENT_EXPORT", "STUDENT_MANAGE",
                 "ROLL_NUMBER_", "SCHOLARSHIP_", "IMPORT_DATA",
-                "BLOOD_GROUP_", "COMMUNITY_"
+                "BLOOD_GROUP_", "COMMUNITY_", "CERTIFICATE_"
             ),
             List.of()
         ),

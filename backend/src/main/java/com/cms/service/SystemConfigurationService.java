@@ -44,7 +44,14 @@ public class SystemConfigurationService {
         "college.email",
         "college.trust_name",
         "college.registration_number",
-        "college.logo_data"
+        "college.logo_data",
+        "college.short_code",
+        "college.govt_approval",
+        "college.affiliating_university",
+        "college.recognition_details",
+        "college.website",
+        "college.certificate_letterhead_mode",
+        "college.certificate_preprinted_top_margin_mm"
     );
 
     private final SystemConfigurationRepository systemConfigurationRepository;

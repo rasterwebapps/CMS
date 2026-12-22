@@ -17,11 +17,12 @@ import {
   LibrarySubjectCategory,
 } from '../library.model';
 import { ToastService } from '../../../core/toast/toast.service';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 @Component({
   selector: 'app-library-book-form',
   standalone: true,
-  imports: [RouterLink, ReactiveFormsModule, MatButtonModule],
+  imports: [RouterLink, ReactiveFormsModule, MatButtonModule, CmsDateInputComponent],
   templateUrl: './library-book-form.component.html',
   styleUrl: './library-book-form.component.scss',
 })

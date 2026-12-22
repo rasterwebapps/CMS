@@ -89,6 +89,9 @@ public class Student {
     @Column(name = "admission_date", nullable = false)
     private LocalDate admissionDate;
 
+    @Column(name = "leaving_date")
+    private LocalDate leavingDate;
+
     @Column(name = "lab_batch")
     private String labBatch;
 
@@ -352,6 +355,14 @@ public class Student {
 
     public void setAdmissionDate(LocalDate admissionDate) {
         this.admissionDate = admissionDate;
+    }
+
+    public LocalDate getLeavingDate() {
+        return leavingDate;
+    }
+
+    public void setLeavingDate(LocalDate leavingDate) {
+        this.leavingDate = leavingDate;
     }
 
     public String getLabBatch() {

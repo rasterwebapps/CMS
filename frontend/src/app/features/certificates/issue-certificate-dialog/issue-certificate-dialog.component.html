@@ -1,0 +1,401 @@
+<div class="icd-backdrop" role="dialog" aria-modal="true" [attr.aria-label]="dialogTitle()">
+  <div class="icd-modal">
+    <div class="icd-hdr">
+      <div class="icd-hdr-info">
+        <h2>{{ dialogTitle() }}</h2>
+        <p class="icd-sub">{{ dialogSubtitle() }}</p>
+      </div>
+      <button type="button" class="icd-icon-btn" (click)="close()" aria-label="Close" title="Close" matTooltip="Close">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <div class="icd-body">
+      <!-- Filter Bar -->
+      <div class="icd-filters" [class.icd-filters--tc]="isTc()">
+        <div class="icd-field">
+          <label for="icd-academic-year">Academic Year</label>
+          <select id="icd-academic-year" class="icd-select" [ngModel]="academicYearId()"
+            (ngModelChange)="onAcademicYearChange($event)">
+            <option [ngValue]="null">All Academic Years</option>
+            @for (ay of academicYears(); track ay.id) {
+              <option [ngValue]="ay.id">{{ ay.name }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="icd-field">
+          <label for="icd-program">Program</label>
+          <select id="icd-program" class="icd-select" [ngModel]="programId()"
+            (ngModelChange)="onProgramChange($event)">
+            <option [ngValue]="null">All Programs</option>
+            @for (p of programs(); track p.id) {
+              <option [ngValue]="p.id">{{ p.name }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="icd-field">
+          <label for="icd-course">Course</label>
+          <select id="icd-course" class="icd-select" [ngModel]="courseId()"
+            (ngModelChange)="onCourseChange($event)">
+            <option [ngValue]="null">All Courses</option>
+            @for (c of filteredCourses(); track c.id) {
+              <option [ngValue]="c.id">{{ c.name }}</option>
+            }
+          </select>
+        </div>
+
+        @if (isTc()) {
+          <div class="icd-field">
+            <label for="icd-status">Student Status</label>
+            <select id="icd-status" class="icd-select" [ngModel]="studentStatusFilter()"
+              (ngModelChange)="onStudentStatusFilterChange($event)">
+              <option value="">All Eligible</option>
+              <option value="GRADUATED">Graduated</option>
+              <option value="WITHDRAWN">Withdrawn</option>
+              <option value="EXPELLED">Expelled</option>
+            </select>
+          </div>
+        }
+
+        <div class="icd-field icd-field--search">
+          <label for="icd-search">Search Student</label>
+          <input id="icd-search" type="text" class="icd-input" [(ngModel)]="studentSearchTerm"
+            (ngModelChange)="onSearchInput()" placeholder="Name, Roll No, Admn No, or Reg No…" />
+        </div>
+      </div>
+
+      @if (!selectedStudent()) {
+        <!-- Scope Toggle & Result Summary -->
+        <div class="icd-picker-toolbar">
+          <div class="icd-scope-group" role="group" aria-label="Student recency scope">
+            <button type="button" class="icd-scope-btn" [class.icd-scope-btn--active]="recentOnly()"
+              [attr.aria-pressed]="recentOnly()" (click)="setRecentOnly(true)">
+              {{ recentToggleLabel() }}
+            </button>
+            <button type="button" class="icd-scope-btn" [class.icd-scope-btn--active]="!recentOnly()"
+              [attr.aria-pressed]="!recentOnly()" (click)="setRecentOnly(false)">
+              {{ allToggleLabel() }}
+            </button>
+          </div>
+
+          <div class="icd-toolbar-right">
+            <span class="icd-sub icd-num">
+              @if (loadingStudents()) {
+                Searching eligible students…
+              } @else {
+                Showing {{ students().length }} of {{ studentsTotal() }} student{{ studentsTotal() === 1 ? '' : 's' }}
+              }
+            </span>
+            @if (hasActiveFilters()) {
+              <button type="button" class="icd-btn icd-btn--secondary icd-btn--sm" (click)="clearFilters()">
+                <mat-icon>filter_alt_off</mat-icon> Reset
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Paginated Student Picker -->
+        <div class="icd-student-picker">
+          @if (loadingStudents()) {
+            <div class="icd-loading"><mat-spinner diameter="26"></mat-spinner></div>
+          } @else if (studentSearchError()) {
+            <div class="icd-student-error">
+              <span>{{ studentSearchError() }}</span>
+              <button type="button" class="icd-btn icd-btn--secondary icd-btn--sm" (click)="searchStudents()">Retry</button>
+            </div>
+          } @else if (students().length === 0) {
+            <div class="icd-empty-wrap">
+              <div class="icd-empty">
+                @if (recentOnly()) {
+                  No pending {{ isTc() ? 'exited/graduated' : 'graduated' }} students found in the last 6 months (students with an active {{ isTc() ? 'TC' : 'CCC' }} are excluded).
+                } @else {
+                  No eligible students without an active {{ isTc() ? 'TC' : 'CCC' }} match the selected filters.
+                }
+              </div>
+              @if (recentOnly()) {
+                <button type="button" class="icd-btn icd-btn--secondary icd-btn--sm" (click)="setRecentOnly(false)">
+                  Show {{ allToggleLabel() }} Students
+                </button>
+              }
+            </div>
+          } @else {
+            @for (s of students(); track s.id) {
+              <button type="button" class="icd-student-row" (click)="selectStudent(s)">
+                <div class="icd-student-row-main">
+                  <div class="icd-student-line-1">
+                    <div class="icd-student-name-line">
+                      <strong class="icd-student-name">{{ s.firstName }} {{ s.lastName }}</strong>
+                      <cms-status-badge [status]="s.status"></cms-status-badge>
+                    </div>
+                    <div class="icd-student-ids">
+                      <span class="icd-id-item">
+                        <span class="icd-id-label">Roll:</span>
+                        <span class="icd-mono icd-num">{{ s.rollNumber || '—' }}</span>
+                      </span>
+                      <span class="icd-id-sep" aria-hidden="true">·</span>
+                      <span class="icd-id-item">
+                        <span class="icd-id-label">Admn:</span>
+                        <span class="icd-mono icd-num">{{ s.admissionNumber || '—' }}</span>
+                      </span>
+                      <span class="icd-id-sep" aria-hidden="true">·</span>
+                      <span class="icd-id-item">
+                        <span class="icd-id-label">Reg:</span>
+                        <span class="icd-mono icd-num">{{ s.universityRegistrationNumber || 'Not Allotted' }}</span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="icd-student-line-2">
+                    @if (s.academicYearName) {
+                      <span class="icd-tag"><span class="icd-tag-key">AY:</span> {{ s.academicYearName }}</span>
+                    }
+                    @if (s.programName) {
+                      <span class="icd-tag"><span class="icd-tag-key">Program:</span> {{ s.programName }}</span>
+                    }
+                    @if (s.courseName) {
+                      <span class="icd-tag icd-tag--primary"><span class="icd-tag-key">Course:</span> {{ s.courseName }}</span>
+                    }
+                    @if (s.cohortName) {
+                      <span class="icd-tag"><span class="icd-tag-key">Cohort:</span> {{ s.cohortName }}</span>
+                    }
+                    @if (s.leavingDate) {
+                      <span class="icd-tag icd-num"><span class="icd-tag-key">Left:</span> {{ s.leavingDate | date:'dd/MM/yyyy' }}</span>
+                    }
+                  </div>
+                </div>
+                <mat-icon class="icd-row-chevron">chevron_right</mat-icon>
+              </button>
+            }
+          }
+        </div>
+
+        <mat-paginator class="icd-paginator"
+          [length]="studentsTotal()"
+          [pageIndex]="pageIndex()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="[10, 15, 25, 50]"
+          (page)="onPageChange($event)"
+          showFirstLastButtons>
+        </mat-paginator>
+      } @else {
+        <!-- Selected Student Banner -->
+        <div class="icd-selected-banner">
+          <div class="icd-selected-info">
+            <div class="icd-student-name-line">
+              <strong>{{ selectedStudent()!.firstName }} {{ selectedStudent()!.lastName }}</strong>
+              <cms-status-badge [status]="selectedStudent()!.status"></cms-status-badge>
+              @if (eligibility() && selectedStudent()!.status === 'GRADUATED') {
+                <span class="icd-grad-pill" [class.icd-grad-pill--verified]="eligibility()!.graduationVerification === 'SYSTEM_VERIFIED'">
+                  {{ eligibility()!.graduationVerification === 'SYSTEM_VERIFIED' ? 'System-Verified Graduation' : 'Legacy / Manual Graduation' }}
+                </span>
+              }
+            </div>
+            <span class="icd-mono icd-sub">
+              Roll: {{ selectedStudent()!.rollNumber || '—' }} · Admn: {{ selectedStudent()!.admissionNumber || '—' }} · Reg: {{ selectedStudent()!.universityRegistrationNumber || 'Not Allotted' }}
+            </span>
+          </div>
+          <div class="icd-banner-actions">
+            <button type="button" class="icd-btn icd-btn--secondary icd-btn--sm"
+              [disabled]="loadingEligibility()" (click)="refreshEligibility()">
+              <mat-icon>refresh</mat-icon> Re-check Clearance
+            </button>
+            <button type="button" class="icd-btn icd-btn--secondary icd-btn--sm" (click)="clearSelectedStudent()">
+              Change Student
+            </button>
+          </div>
+        </div>
+
+        @if (loadingEligibility()) {
+          <div class="icd-loading"><mat-spinner diameter="30"></mat-spinner></div>
+        } @else if (eligibility(); as el) {
+          <div class="icd-preview-strip">
+            <span class="icd-label-sm">Live Certificate No Preview:</span>
+            <strong class="icd-mono">{{ livePreviewCertNumber() }}</strong>
+          </div>
+
+          @if (el.activeCertificateNumber) {
+            <div class="icd-alert icd-alert--danger">
+              An active certificate (<span class="icd-mono">{{ el.activeCertificateNumber }}</span>) is already issued. Use Re-issue on the register for edits.
+            </div>
+          }
+          @if (el.siblingSyncWarning) {
+            <div class="icd-alert icd-alert--warn">{{ el.siblingSyncWarning }}</div>
+          }
+
+          <!-- Consolidated Clearance Report Table -->
+          @if (clearanceItems().length > 0) {
+            <div class="icd-clearance-card">
+              <div class="icd-clearance-card-hdr">
+                <span class="icd-label-sm">Consolidated Clearance &amp; Eligibility Report</span>
+                <span class="icd-status-chip"
+                  [class.icd-status-chip--cleared]="el.clearance.cleared && el.profileComplete"
+                  [class.icd-status-chip--pending]="!el.clearance.cleared || !el.profileComplete">
+                  {{ el.clearance.cleared && el.profileComplete ? 'All Clearances Passed' : 'Action Required' }}
+                </span>
+              </div>
+              <div class="icd-clearance-table-wrap">
+                <table class="icd-clearance-table">
+                  <thead>
+                    <tr>
+                      <th>Clearance Category</th>
+                      <th>Department</th>
+                      <th>Status</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (item of clearanceItems(); track item.categoryKey) {
+                      <tr [class.icd-clearance-row--blocked]="item.status === 'PENDING'">
+                        <td class="icd-clearance-cat">{{ item.categoryLabel }}</td>
+                        <td class="icd-sub">{{ item.department }}</td>
+                        <td>
+                          <span class="icd-status-chip"
+                            [class.icd-status-chip--cleared]="item.status === 'CLEARED'"
+                            [class.icd-status-chip--pending]="item.status === 'PENDING'"
+                            [class.icd-status-chip--na]="item.status === 'NOT_APPLICABLE'"
+                            [class.icd-status-chip--reminder]="item.status === 'REMINDER'">
+                            {{ clearanceStatusLabel(item.status) }}
+                          </span>
+                        </td>
+                        <td>
+                          <div class="icd-clearance-summary">{{ item.summary }}</div>
+                          @if (item.details.length > 0) {
+                            <ul class="icd-detail-list">
+                              @for (d of item.details; track d) {
+                                <li>{{ d }}</li>
+                              }
+                            </ul>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          }
+
+          @if (!el.profileComplete) {
+            <div class="icd-alert icd-alert--danger">
+              <strong>Profile / Eligibility Requirements Incomplete:</strong>
+              <ul class="icd-blocker-list">
+                @for (p of el.profileIssues; track p) {
+                  <li>{{ p }}</li>
+                }
+              </ul>
+            </div>
+          }
+
+          <!-- Certificate Details Form (hidden when an active certificate is already issued) -->
+          @if (!el.activeCertificateNumber) {
+            <div class="icd-form-grid">
+              <div class="icd-field">
+                <label for="icd-start">
+                  Course Start Date <span class="icd-source-tag">{{ sourceBadgeLabel(el.courseStartDateSource) }}</span>
+                </label>
+                <cms-date-input inputId="icd-start" [(ngModel)]="courseStartDate"
+                  [disabled]="!canOverrideDate() && !!el.defaultCourseStartDate"></cms-date-input>
+              </div>
+              <div class="icd-field">
+                <label for="icd-leaving">
+                  Date of Leaving <span class="icd-source-tag">{{ sourceBadgeLabel(el.dateOfLeavingSource) }}</span>
+                </label>
+                <cms-date-input inputId="icd-leaving" [(ngModel)]="leavingDate"
+                  [disabled]="!canOverrideDate() && !!el.defaultDateOfLeaving"></cms-date-input>
+              </div>
+              <div class="icd-field">
+                <label for="icd-issue-date">Date of Issue</label>
+                <cms-date-input inputId="icd-issue-date" [(ngModel)]="issueDate"></cms-date-input>
+              </div>
+              <div class="icd-field">
+                <label for="icd-conduct">Conduct and Character</label>
+                <select id="icd-conduct" class="icd-select" [(ngModel)]="conduct">
+                  @for (opt of CONDUCT_OPTIONS; track opt) {
+                    <option [value]="opt">{{ opt }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            @if (isTc()) {
+              <div class="icd-form-grid">
+                <div class="icd-field">
+                  <label for="icd-reason">Reason for Leaving</label>
+                  <select id="icd-reason" class="icd-select" [(ngModel)]="reasonChoice">
+                    @for (opt of REASON_OPTIONS; track opt) {
+                      <option [value]="opt">{{ opt }}</option>
+                    }
+                  </select>
+                  @if (reasonChoice === 'OTHER') {
+                    <input id="icd-custom-reason" name="customReason" type="text" class="icd-input" [(ngModel)]="customReason" placeholder="Enter custom reason" />
+                  }
+                </div>
+                <div class="icd-field">
+                  <label for="icd-promo">Whether Qualified for Promotion</label>
+                  <select id="icd-promo" class="icd-select" [(ngModel)]="promotionChoice">
+                    @for (opt of PROMOTION_OPTIONS; track opt) {
+                      <option [value]="opt">{{ opt }}</option>
+                    }
+                  </select>
+                  @if (promotionChoice === 'OTHER') {
+                    <input id="icd-custom-promo" name="customPromotion" type="text" class="icd-input" [(ngModel)]="customPromotion" placeholder="Enter custom promotion text" />
+                  }
+                </div>
+              </div>
+            }
+
+            @if (isLeavingBeforeStart()) {
+              <div class="icd-alert icd-alert--danger">
+                Date of Leaving cannot be earlier than Course Start Date.
+              </div>
+            }
+
+            @if (isDateEdited()) {
+              <div class="icd-field">
+                <label for="icd-date-reason">Date Override Reason (Mandatory &amp; Audited)</label>
+                <input id="icd-date-reason" type="text" class="icd-input" [(ngModel)]="dateOverrideReason"
+                  placeholder="Why was the auto-prefilled date modified?" />
+              </div>
+            }
+
+            @if (!el.clearance.cleared) {
+              <div class="icd-field">
+                <label for="icd-clear-reason">
+                  {{ canApproveClearance() ? 'Admin Clearance Override Reason (Mandatory & Audited)' : 'Reason for Requesting College Admin Approval (Mandatory)' }}
+                </label>
+                <textarea id="icd-clear-reason" rows="2" class="icd-input" [(ngModel)]="clearanceOverrideReason"
+                  placeholder="Explain why certificate should be released despite pending clearance items…"></textarea>
+              </div>
+            }
+          }
+        }
+      }
+    </div>
+
+    @if (eligibility(); as el) {
+      @if (el.profileComplete && !el.activeCertificateNumber) {
+        <div class="icd-footer">
+          @if (el.clearance.cleared) {
+            <button type="button" class="icd-btn icd-btn--primary" [disabled]="!canSubmit()"
+              (click)="submit(false)">
+              {{ submitting() ? 'Issuing…' : (isTc() ? 'Issue TC & Archive PDF' : 'Issue CCC & Archive PDF') }}
+            </button>
+          } @else if (canApproveClearance()) {
+            <button type="button" class="icd-btn icd-btn--primary"
+              [disabled]="!canSubmit() || !clearanceOverrideReason.trim()"
+              (click)="submit(false)">
+              {{ submitting() ? 'Issuing…' : 'Admin Override & Issue PDF' }}
+            </button>
+          } @else {
+            <button type="button" class="icd-btn icd-btn--primary"
+              [disabled]="!canSubmit() || !clearanceOverrideReason.trim() || el.hasPendingApprovalRequest"
+              (click)="submit(true)">
+              {{ el.hasPendingApprovalRequest ? 'Approval Already Pending' : 'Request College Admin Approval' }}
+            </button>
+          }
+        </div>
+      }
+    }
+  </div>
+</div>

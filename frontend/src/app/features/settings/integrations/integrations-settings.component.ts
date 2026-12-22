@@ -4,6 +4,7 @@ import { forkJoin } from 'rxjs';
 import { SettingsService } from '../settings.service';
 import { SystemConfiguration, SystemConfigurationRequest } from '../settings.model';
 import { ToastService } from '../../../core/toast/toast.service';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 interface IntegrationField {
   key: string;
@@ -19,7 +20,7 @@ interface IntegrationField {
 @Component({
   selector: 'app-integrations-settings',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, CmsDateInputComponent],
   templateUrl: './integrations-settings.component.html',
   styleUrl: './integrations-settings.component.scss',
 })

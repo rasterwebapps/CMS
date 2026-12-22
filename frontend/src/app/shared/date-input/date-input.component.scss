@@ -1,0 +1,182 @@
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+:host(.cms-date-host--inline) {
+  display: inline-block;
+  width: auto;
+  min-width: 136px;
+}
+
+.cms-date-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  background: var(--cms-bg-card);
+  border: 1px solid var(--cms-border-default);
+  border-radius: var(--cms-radius-md);
+  transition: var(--cms-transition-fast);
+
+  &:hover:not(.cms-date-field--disabled) {
+    border-color: var(--cms-border-hover);
+  }
+
+  &:focus-within:not(.cms-date-field--disabled) {
+    border-color: var(--cms-primary);
+    box-shadow: 0 0 0 3px var(--cms-primary-ring);
+  }
+
+  &--invalid {
+    border-color: var(--cms-danger);
+
+    &:focus-within:not(.cms-date-field--disabled) {
+      border-color: var(--cms-danger);
+      box-shadow: 0 0 0 3px var(--cms-danger-ring);
+    }
+  }
+
+  &--disabled {
+    background: var(--cms-bg-muted);
+    cursor: not-allowed;
+  }
+
+  &--compact {
+    .cms-date-input {
+      padding: 5px 34px 5px 10px;
+      font-size: 0.8125rem;
+    }
+
+    .cms-date-trigger {
+      right: 3px;
+      width: 26px;
+      height: 26px;
+
+      mat-icon {
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+        line-height: 16px;
+      }
+    }
+  }
+
+  &--inline {
+    background: transparent;
+    border: none;
+    border-radius: var(--cms-radius-sm);
+
+    &:hover:not(.cms-date-field--disabled),
+    &:focus-within:not(.cms-date-field--disabled) {
+      border-color: transparent;
+      box-shadow: none;
+    }
+
+    .cms-date-input {
+      padding: 2px 26px 2px 4px;
+      font-size: 0.8125rem;
+    }
+
+    .cms-date-trigger {
+      right: 0;
+      width: 24px;
+      height: 24px;
+
+      mat-icon {
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+        line-height: 16px;
+      }
+    }
+  }
+}
+
+.cms-date-input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  color: var(--cms-text-primary);
+  border: none;
+  border-radius: var(--cms-radius-md);
+  padding: 8px 40px 8px 12px;
+  font-size: 0.875rem;
+  font-family: inherit;
+  line-height: 1.4;
+  box-sizing: border-box;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:disabled {
+    color: var(--cms-text-muted);
+    cursor: not-allowed;
+  }
+
+  &[readonly] {
+    cursor: default;
+  }
+
+  // Hide browser-native picker indicator so the themed suffix button is the single trigger
+  &::-webkit-calendar-picker-indicator {
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    width: 0;
+    height: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  &::-webkit-inner-spin-button,
+  &::-webkit-clear-button {
+    display: none;
+  }
+}
+
+.cms-date-trigger {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: var(--cms-radius-sm);
+  background: transparent;
+  color: var(--cms-text-secondary);
+  cursor: pointer;
+  transition: var(--cms-transition-fast);
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    line-height: 18px;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--cms-bg-hover);
+    color: var(--cms-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cms-primary);
+    outline-offset: 1px;
+    color: var(--cms-primary);
+    background: var(--cms-primary-alpha-8);
+  }
+
+  &:disabled {
+    color: var(--cms-text-muted);
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}

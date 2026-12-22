@@ -18,6 +18,7 @@ public interface StudentTermEnrollmentRepository extends JpaRepository<StudentTe
     List<StudentTermEnrollment> findByTermInstanceId(Long termInstanceId);
     List<StudentTermEnrollment> findByTermInstanceIdAndStatus(Long termInstanceId, EnrollmentStatus status);
     List<StudentTermEnrollment> findByStudentId(Long studentId);
+    List<StudentTermEnrollment> findByStudentIdIn(Collection<Long> studentIds);
     boolean existsByStudentIdAndSemesterNumberGreaterThan(Long studentId, Integer semesterNumber);
 
     @Query("select distinct e.student.id from StudentTermEnrollment e "

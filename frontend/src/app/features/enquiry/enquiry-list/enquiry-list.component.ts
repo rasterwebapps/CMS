@@ -35,6 +35,7 @@ import { CmsColumnPickerComponent, ColumnPickerState } from '../../../shared/col
 
 import { ColumnResizeDirective, CmsWrapTextToggleComponent } from '../../../shared/column-resize';
 import { CmsInfiniteSelectComponent } from '../../../shared/infinite-select/infinite-select.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { InfiniteSelectValue } from '../../../shared/infinite-select/infinite-select.model';
 export const STATUS_LABELS: Record<string, string> = {
   ENQUIRED:             'Enquired',
@@ -65,6 +66,7 @@ export const STATUS_LABELS: Record<string, string> = {
     ExportButtonComponent,
     CmsColumnPickerComponent, ColumnResizeDirective, CmsWrapTextToggleComponent,
     CmsInfiniteSelectComponent,
+    CmsDateInputComponent,
   ],
   templateUrl: './enquiry-list.component.html',
   styleUrl: './enquiry-list.component.scss',

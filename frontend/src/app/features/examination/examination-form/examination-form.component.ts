@@ -12,6 +12,7 @@ import { environment } from '../../../../environments/environment';
 import { ToastService } from '../../../core/toast/toast.service';
 import { CmsPreviewCardComponent } from '../../../shared/preview-card/preview-card.component';
 import { CmsTipsCardComponent, CmsTip } from '../../../shared/tips-card/tips-card.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { AppDatePipe } from '../../../shared/pipes/app-date.pipe';
 import { scrollToFirstInvalid } from '../../../shared/utils/scroll-to-invalid';
 import { noConsecutiveSpaces, noInternalSpaces, trimmedMinLength, cmsFieldError, stripSpaces } from '../../../shared/validators/cms-validators';
@@ -22,7 +23,7 @@ import { noConsecutiveSpaces, noInternalSpaces, trimmedMinLength, cmsFieldError,
   imports: [
     RouterLink, ReactiveFormsModule,
     MatButtonModule, MatIconModule, MatProgressSpinnerModule,
-    CmsPreviewCardComponent, CmsTipsCardComponent, AppDatePipe,
+    CmsPreviewCardComponent, CmsTipsCardComponent, AppDatePipe, CmsDateInputComponent,
   ],
   templateUrl: './examination-form.component.html',
   styleUrl: './examination-form.component.scss',

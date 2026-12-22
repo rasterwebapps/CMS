@@ -30,8 +30,11 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               {{ logoPreview() ? 'Replace Logo' : 'Choose File' }}
             </label>
-            <input id="logo-input" type="file" accept="image/*" class="logo-file-input" (change)="onLogoSelected($event)" />
-            <p class="logo-hint">PNG, JPG or SVG · max 2 MB</p>
+            <input id="logo-input" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" class="logo-file-input" (change)="onLogoSelected($event)" />
+            <p class="logo-hint">PNG or JPG · max 2 MB (recommended for PDF certificates)</p>
+            @if (isSvgLogo()) {
+              <p class="logo-hint">SVG logos are skipped in server-side PDF certificates — upload a PNG or JPG for TC/CCC headers.</p>
+            }
             @if (logoPreview()) {
               <button class="btn-ghost-danger" type="button" (click)="clearLogo()">Remove Logo</button>
             }
@@ -45,9 +48,9 @@
         <p class="card-sub">These values appear in the printed admission form header.</p>
         <div class="fields-grid">
           @for (field of fields; track field.key) {
-            <div class="field-wrap" [class.field-wrap--full]="field.key === 'college.address'">
+            <div class="field-wrap" [class.field-wrap--full]="field.key === 'college.address' || field.key === 'college.recognition_details' || field.key === 'college.affiliating_university'">
               <label class="field-label" [for]="field.key">{{ field.label }}</label>
-              @if (field.key === 'college.address') {
+              @if (field.key === 'college.address' || field.key === 'college.recognition_details') {
                 <textarea
                   class="field-input field-textarea"
                   [id]="field.key"
@@ -64,6 +67,28 @@
                   [placeholder]="field.label"
                 />
               }
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- Certificate Print Settings -->
+      <section class="branding-card">
+        <h2 class="card-title">Certificate Print Settings</h2>
+        <p class="card-sub">Controls whether Transfer &amp; Course Completion Certificate PDFs render the full institution letterhead or leave blank top margin for pre-printed stationery.</p>
+        <div class="fields-grid">
+          <div class="field-wrap">
+            <label class="field-label" for="cert-letterhead-mode">{{ certPrintFields[0].label }}</label>
+            <select id="cert-letterhead-mode" class="field-input" [(ngModel)]="certPrintFields[0].value">
+              <option value="FULL_LETTERHEAD">Full Letterhead (Blank A4 Paper)</option>
+              <option value="PRE_PRINTED_STATIONERY">Pre-Printed Stationery (Leave Top Blank)</option>
+            </select>
+          </div>
+          @if (certPrintFields[0].value === 'PRE_PRINTED_STATIONERY') {
+            <div class="field-wrap">
+              <label class="field-label" for="cert-top-margin">{{ certPrintFields[1].label }}</label>
+              <input id="cert-top-margin" type="number" min="20" max="120" class="field-input"
+                [(ngModel)]="certPrintFields[1].value" />
             </div>
           }
         </div>

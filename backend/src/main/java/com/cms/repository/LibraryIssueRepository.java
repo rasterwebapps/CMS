@@ -6,6 +6,8 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.cms.model.LibraryIssue;
 import com.cms.model.enums.IssueStatus;
@@ -34,6 +36,13 @@ public interface LibraryIssueRepository extends JpaRepository<LibraryIssue, Long
     List<LibraryIssue> findByPeriodicalIdOrderByIssuedDateDesc(Long periodicalId);
 
     long countByStudentIdAndStatusIn(Long studentId, List<IssueStatus> statuses);
+
+    @Query("SELECT li.student.id, COUNT(li) FROM LibraryIssue li "
+        + "WHERE li.student.id IN :studentIds AND li.status IN :statuses "
+        + "GROUP BY li.student.id")
+    List<Object[]> countGroupedByStudentIdsAndStatusIn(
+        @Param("studentIds") List<Long> studentIds,
+        @Param("statuses") List<IssueStatus> statuses);
 
     long countByFacultyIdAndStatusIn(Long facultyId, List<IssueStatus> statuses);
 

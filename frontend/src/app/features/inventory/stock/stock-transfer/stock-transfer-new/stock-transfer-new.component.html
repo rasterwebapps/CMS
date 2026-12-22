@@ -60,8 +60,8 @@
 
             <div class="field-group">
               <label for="st-date" class="field-label">Transfer Date <span class="required-star">*</span></label>
-              <input id="st-date" type="date" class="field-input" formControlName="transferDate"
-                [class.field-input--error]="form.get('transferDate')?.invalid && form.get('transferDate')?.touched" />
+              <cms-date-input inputId="st-date" formControlName="transferDate"
+                [invalid]="!!(form.get('transferDate')?.invalid && form.get('transferDate')?.touched)"></cms-date-input>
               @if (form.get('transferDate')?.invalid && form.get('transferDate')?.touched) {
                 <p class="field-error">{{ getErrorMessage('transferDate') }}</p>
               }

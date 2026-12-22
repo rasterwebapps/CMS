@@ -191,14 +191,19 @@
   border: 1px solid var(--cms-border-default);
   border-radius: 0.75rem;
 
-  select,
-  input[type='date'] {
+  select {
     padding: 0.45rem 0.65rem;
     border-radius: 0.45rem;
     border: 1px solid var(--cms-border-default);
     background: var(--cms-bg-subtle);
     color: var(--cms-text-primary);
     font-size: 0.85rem;
+  }
+
+  .mc-filter-date {
+    flex: 0 0 160px;
+    width: 160px;
+    align-self: center;
   }
 }
 

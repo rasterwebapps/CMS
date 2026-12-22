@@ -16,6 +16,7 @@ import { CmsEmptyStateComponent } from '../../../shared/empty-state/empty-state.
 import { CmsRowActionButtonComponent } from '../../../shared/row-action-button/row-action-button.component';
 import { CmsTypeBadgeComponent } from '../../../shared/type-badge/type-badge.component';
 import { ToastService } from '../../../core/toast/toast.service';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 @Component({
   selector: 'app-lab-detail',
@@ -33,7 +34,8 @@ import { ToastService } from '../../../core/toast/toast.service';
     CmsEmptyStateComponent,
     CmsRowActionButtonComponent,
     CmsTypeBadgeComponent,
-    PageHeaderComponent],
+    PageHeaderComponent,
+    CmsDateInputComponent],
   templateUrl: './lab-detail.component.html',
   styleUrl: './lab-detail.component.scss',
 })

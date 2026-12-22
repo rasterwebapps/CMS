@@ -34,6 +34,7 @@ import { InrPipe } from '../../../shared/pipes/inr.pipe';
 import { CmsCountryStateDistrictSelectorComponent } from '../../../shared/country-state-district-selector/country-state-district-selector.component';
 import { CmsTourButtonComponent } from '../../../shared/tour/tour-button.component';
 import { CmsRowActionButtonComponent } from '../../../shared/row-action-button/row-action-button.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { TourService } from '../../../shared/tour/tour.service';
 import { RETRO_ADMIT_TOUR, RETRO_ADMIT_FLOW_MAP } from '../../../shared/tour/tours/student.tours';
 import { PAYMENT_MODES, getPaymentModeLabel } from '../../../shared/utils/payment-mode.utils';
@@ -71,6 +72,7 @@ const MIN_AUTOCOMPLETE_CHARS = 2;
     InrPipe, CmsCountryStateDistrictSelectorComponent,
     CmsTourButtonComponent,
     CmsRowActionButtonComponent,
+    CmsDateInputComponent,
   ],
   templateUrl: './retro-admit.component.html',
   styleUrl: './retro-admit.component.scss',
@@ -669,7 +671,7 @@ export class RetroAdmitComponent implements OnInit, OnDestroy {
       this.form.markAllAsTouched();
       setTimeout(() => {
         const firstInvalid = document.querySelector<HTMLElement>(
-          'input.ng-invalid, select.ng-invalid, textarea.ng-invalid'
+          'input.ng-invalid, select.ng-invalid, textarea.ng-invalid, cms-date-input.ng-invalid input'
         );
         if (firstInvalid) {
           firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });

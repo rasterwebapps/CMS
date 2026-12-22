@@ -79,7 +79,7 @@
           </div>
           <div class="field-group gr-add-expiry">
             <label class="field-label">Expiry Date</label>
-            <input type="date" class="field-input" [(ngModel)]="addExpiryDate" />
+            <cms-date-input [(ngModel)]="addExpiryDate"></cms-date-input>
           </div>
           @if (bins().length > 0) {
             <div class="field-group gr-add-bin">

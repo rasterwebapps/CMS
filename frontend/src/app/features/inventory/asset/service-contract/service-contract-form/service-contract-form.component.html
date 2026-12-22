@@ -68,8 +68,8 @@
 
               <div class="field-group">
                 <label for="sc-start" class="field-label">Start Date <span class="required-star">*</span></label>
-                <input id="sc-start" type="date" class="field-input" formControlName="startDate"
-                  [class.field-input--error]="form.get('startDate')?.invalid && form.get('startDate')?.touched" />
+                <cms-date-input inputId="sc-start" formControlName="startDate"
+                  [invalid]="!!(form.get('startDate')?.invalid && form.get('startDate')?.touched)"></cms-date-input>
                 @if (form.get('startDate')?.invalid && form.get('startDate')?.touched) {
                   <p class="field-error">{{ getErrorMessage('startDate') }}</p>
                 }
@@ -77,12 +77,12 @@
 
               <div class="field-group">
                 <label for="sc-end" class="field-label">End Date</label>
-                <input id="sc-end" type="date" class="field-input" formControlName="endDate" />
+                <cms-date-input inputId="sc-end" formControlName="endDate"></cms-date-input>
               </div>
 
               <div class="field-group">
                 <label for="sc-renewal" class="field-label">Renewal Reminder</label>
-                <input id="sc-renewal" type="date" class="field-input" formControlName="renewalReminderDate" />
+                <cms-date-input inputId="sc-renewal" formControlName="renewalReminderDate"></cms-date-input>
               </div>
             </div>
 

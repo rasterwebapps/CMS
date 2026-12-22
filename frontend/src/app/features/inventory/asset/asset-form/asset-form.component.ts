@@ -10,6 +10,7 @@ import { AssetRequest } from '../asset.model';
 import { InventoryLocationService } from '../../location/inventory-location.service';
 import { InventoryLocation } from '../../location/inventory-location.model';
 import { CmsProductPickerComponent } from '../../../../shared/product-picker/product-picker.component';
+import { CmsDateInputComponent } from '../../../../shared/date-input/date-input.component';
 import { ToastService } from '../../../../core/toast/toast.service';
 import { scrollToFirstInvalid } from '../../../../shared/utils/scroll-to-invalid';
 import { noConsecutiveSpaces, trimmedMinLength, cmsFieldError } from '../../../../shared/validators/cms-validators';
@@ -25,6 +26,7 @@ import { uniqueFieldValidator } from '../../../../shared/validators/unique-field
     MatButtonModule,
     MatProgressSpinnerModule,
     CmsProductPickerComponent,
+    CmsDateInputComponent,
   ],
   templateUrl: './asset-form.component.html',
   styleUrl: './asset-form.component.scss',

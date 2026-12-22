@@ -164,7 +164,7 @@
             @if (needsAnchorDate()) {
               <div class="field-group">
                 <label for="ht-anchor" class="field-label">Start Date <span class="required-star">*</span></label>
-                <input id="ht-anchor" class="field-input" type="date" formControlName="anchorDate" />
+                <cms-date-input inputId="ht-anchor" formControlName="anchorDate" />
                 <p class="field-hint">Needed to know which {{ isYearly() ? 'years' : isMonthly() ? 'months' : isWeekly() ? 'weeks' : 'days' }} align with the interval above.</p>
               </div>
             }
@@ -172,7 +172,7 @@
             <!-- End Date -->
             <div class="field-group">
               <label for="ht-end" class="field-label">Ends</label>
-              <input id="ht-end" class="field-input" type="date" formControlName="endDate" placeholder="Never" />
+              <cms-date-input inputId="ht-end" formControlName="endDate" />
               <p class="field-hint">Leave blank to repeat forever.</p>
             </div>
 

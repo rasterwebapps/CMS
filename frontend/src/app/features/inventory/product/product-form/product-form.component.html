@@ -410,7 +410,7 @@
                           }
                         </select>
                       } @else if (attr.dataType === 'DATE') {
-                        <input [id]="'prod-attr-' + attr.id" type="date" class="field-input" formControlName="value" />
+                        <cms-date-input [inputId]="'prod-attr-' + attr.id" formControlName="value"></cms-date-input>
                       } @else if (attr.dataType === 'NUMBER') {
                         <input [id]="'prod-attr-' + attr.id" type="number" class="field-input" formControlName="value" />
                       } @else {

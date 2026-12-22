@@ -64,7 +64,7 @@ public class CohortController {
     }
 
     @GetMapping
-    @PreAuthorize("@perm.hasAny('ACADEMIC_YEAR_MANAGE','STUDENT_VIEW','REPORT_VIEW')")
+    @PreAuthorize("@perm.hasAny('ACADEMIC_YEAR_MANAGE','STUDENT_VIEW','REPORT_VIEW','CERTIFICATE_VIEW','CERTIFICATE_ISSUE')")
     public ResponseEntity<List<CohortSummaryResponse>> getCohorts(
             @RequestParam(required = false) Long academicYearId) {
         List<Cohort> cohorts = academicYearId != null

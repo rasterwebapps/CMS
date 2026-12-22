@@ -13,6 +13,7 @@ import { scrollToFirstInvalid } from '../../../shared/utils/scroll-to-invalid';
 import { noConsecutiveSpaces, trimmedMinLength, cmsFieldError } from '../../../shared/validators/cms-validators';
 import { environment } from '../../../../environments';
 import { uniqueFieldValidator } from '../../../shared/validators/unique-field.validator';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 type MonthlyPattern = 'DAY_OF_MONTH' | 'NTH_WEEKDAY';
 
@@ -23,6 +24,7 @@ type MonthlyPattern = 'DAY_OF_MONTH' | 'NTH_WEEKDAY';
     RouterLink,
     ReactiveFormsModule,
     MatProgressSpinnerModule,
+    CmsDateInputComponent,
   ],
   templateUrl: './holiday-template-form.component.html',
   styleUrl: './holiday-template-form.component.scss',

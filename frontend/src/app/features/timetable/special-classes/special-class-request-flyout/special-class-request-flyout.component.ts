@@ -21,6 +21,7 @@ import { Faculty } from '../../../faculty/faculty.model';
 import { SpecialClassService } from '../special-class.service';
 import { SpecialClassOccurrence, SpecialClassSessionType, WeekDay } from '../special-class.model';
 import { PermissionService } from '../../../../core/permissions/permission.service';
+import { CmsDateInputComponent } from '../../../../shared/date-input/date-input.component';
 
 type Mode = 'PICK_MODE' | 'SINGLE_SUBJECT' | 'DAY_REPEAT';
 
@@ -35,7 +36,7 @@ const WEEKDAYS: WeekDay[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRID
 @Component({
   selector: 'app-special-class-request-flyout',
   standalone: true,
-  imports: [FormsModule, TitleCasePipe, MatProgressSpinnerModule, CmsFlyoutPanelComponent],
+  imports: [FormsModule, TitleCasePipe, MatProgressSpinnerModule, CmsFlyoutPanelComponent, CmsDateInputComponent],
   templateUrl: './special-class-request-flyout.component.html',
   styleUrl: './special-class-request-flyout.component.scss',
 })

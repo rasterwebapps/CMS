@@ -46,8 +46,8 @@
 
             <div class="field-group">
               <label for="cc-date" class="field-label">Count Date <span class="required-star">*</span></label>
-              <input id="cc-date" type="date" class="field-input" formControlName="countDate"
-                [class.field-input--error]="form.get('countDate')?.invalid && form.get('countDate')?.touched" />
+              <cms-date-input inputId="cc-date" formControlName="countDate"
+                [invalid]="!!(form.get('countDate')?.invalid && form.get('countDate')?.touched)"></cms-date-input>
               @if (form.get('countDate')?.invalid && form.get('countDate')?.touched) {
                 <p class="field-error">{{ getErrorMessage('countDate') }}</p>
               }

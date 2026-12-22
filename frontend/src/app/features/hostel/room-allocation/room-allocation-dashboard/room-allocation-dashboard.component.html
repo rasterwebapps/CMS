@@ -109,13 +109,13 @@
       </div>
 
       <div class="rad-form-field">
-        <label class="rad-form-label">Start Date <span class="rad-required">*</span></label>
-        <input type="date" class="rad-form-input" [ngModel]="startDate()" (ngModelChange)="startDate.set($event)" />
+        <label for="rad-start-date" class="rad-form-label">Start Date <span class="rad-required">*</span></label>
+        <cms-date-input inputId="rad-start-date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event)" [required]="true" />
       </div>
 
       <div class="rad-form-field">
-        <label class="rad-form-label">End Date <span class="rad-optional">(optional)</span></label>
-        <input type="date" class="rad-form-input" [ngModel]="endDate()" (ngModelChange)="endDate.set($event)" />
+        <label for="rad-end-date" class="rad-form-label">End Date <span class="rad-optional">(optional)</span></label>
+        <cms-date-input inputId="rad-end-date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event)" />
       </div>
 
       <div class="rad-form-field">

@@ -118,14 +118,14 @@
 
             <div class="field-group">
               <label for="gp-pass-date" class="field-label">Pass Date <span class="required-star">*</span></label>
-              <input id="gp-pass-date" type="date" class="field-input" formControlName="passDate" />
+              <cms-date-input inputId="gp-pass-date" formControlName="passDate"></cms-date-input>
             </div>
 
             @if (form.value.returnable) {
               <div class="field-group">
                 <label for="gp-expected" class="field-label">Expected Return Date <span class="required-star">*</span></label>
-                <input id="gp-expected" type="date" class="field-input" formControlName="expectedReturnDate"
-                  [class.field-input--error]="form.get('expectedReturnDate')?.invalid && form.get('expectedReturnDate')?.touched" />
+                <cms-date-input inputId="gp-expected" formControlName="expectedReturnDate"
+                  [invalid]="!!(form.get('expectedReturnDate')?.invalid && form.get('expectedReturnDate')?.touched)"></cms-date-input>
                 @if (form.get('expectedReturnDate')?.invalid && form.get('expectedReturnDate')?.touched) {
                   <p class="field-error">{{ getErrorMessage('expectedReturnDate') }}</p>
                 }

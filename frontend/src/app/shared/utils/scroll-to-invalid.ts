@@ -11,7 +11,7 @@ export function scrollToFirstInvalid(form: AbstractControl): void {
   // Let Angular flush the DOM updates before querying ng-invalid
   setTimeout(() => {
     const el = document.querySelector<HTMLElement>(
-      'input.ng-invalid:not([type="hidden"]), select.ng-invalid, textarea.ng-invalid',
+      'input.ng-invalid:not([type="hidden"]), select.ng-invalid, textarea.ng-invalid, cms-date-input.ng-invalid input',
     );
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });

@@ -130,8 +130,20 @@
       <option value="BANK_TRANSFER">Bank Transfer</option>
     </select>
 
-    <input type="date" [(ngModel)]="filterFromDate" (change)="applyFilters()" aria-label="From Date" />
-    <input type="date" [(ngModel)]="filterToDate" (change)="applyFilters()" aria-label="To Date" />
+    <cms-date-input
+      class="mc-filter-date"
+      size="compact"
+      [(ngModel)]="filterFromDate"
+      (ngModelChange)="applyFilters()"
+      ariaLabel="From Date"
+    />
+    <cms-date-input
+      class="mc-filter-date"
+      size="compact"
+      [(ngModel)]="filterToDate"
+      (ngModelChange)="applyFilters()"
+      ariaLabel="To Date"
+    />
 
     <button type="button" class="mc-btn mc-btn--ghost" (click)="resetFilters()">Reset</button>
   </section>
@@ -439,7 +451,7 @@
         </label>
         <label class="mc-field">
           <span>Payment Date *</span>
-          <input type="date" [(ngModel)]="formPaymentDate" />
+          <cms-date-input [(ngModel)]="formPaymentDate" ariaLabel="Payment Date" />
         </label>
       </div>
 

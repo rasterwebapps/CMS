@@ -22,6 +22,7 @@ import { printFeeReceipt, downloadFeeReceipt, printChequeBounceMemo, downloadChe
 import { PaymentInstrumentService } from '../instruments/payment-instrument.service';
 import { PaymentInstrumentSummary } from '../instruments/payment-instrument.model';
 import { CmsTourButtonComponent } from '../../../shared/tour/tour-button.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { TourService } from '../../../shared/tour/tour.service';
 import { STUDENT_FEE_DETAIL_TOUR, STUDENT_FEE_DETAIL_FLOW_MAP } from '../../../shared/tour/tours/finance.tours';
 import { getPaymentModeLabel, PAYMENT_MODES, PENALTY_PAYMENT_MODES } from '../../../shared/utils/payment-mode.utils';
@@ -55,6 +56,7 @@ export interface ReceiptGroup {
     FormsModule, ReactiveFormsModule, MatTooltipModule, MatProgressSpinnerModule, MatCheckboxModule,
     CmsStatusBadgeComponent, CmsTypeBadgeComponent, CmsRowActionButtonComponent, CashDenominationComponent, FeeReceiptDialogComponent, InstrumentAckDialogComponent,
     CmsTourButtonComponent,
+    CmsDateInputComponent,
   ],
   templateUrl: './student-fee-detail.component.html',
   styleUrl: './student-fee-detail.component.scss',

@@ -7,6 +7,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ScholarshipApplication, ScholarshipApprovalRequest, DisbursementFrequency } from '../scholarship.model';
 import { ScholarshipService } from '../scholarship.service';
 import { ToastService } from '../../../core/toast/toast.service';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 export interface ScholarshipApproveDialogData {
   application: ScholarshipApplication;
@@ -15,7 +16,7 @@ export interface ScholarshipApproveDialogData {
 @Component({
   selector: 'app-scholarship-approve-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, CmsDateInputComponent],
   templateUrl: './scholarship-approve-dialog.component.html',
   styleUrl: './scholarship-approve-dialog.component.scss',
 })

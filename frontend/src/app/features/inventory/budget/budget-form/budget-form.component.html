@@ -49,8 +49,8 @@
 
               <div class="field-group">
                 <label for="bg-start" class="field-label">Period Start <span class="required-star">*</span></label>
-                <input id="bg-start" type="date" class="field-input" formControlName="periodStartDate"
-                  [class.field-input--error]="form.get('periodStartDate')?.invalid && form.get('periodStartDate')?.touched" />
+                <cms-date-input inputId="bg-start" formControlName="periodStartDate"
+                  [invalid]="!!(form.get('periodStartDate')?.invalid && form.get('periodStartDate')?.touched)"></cms-date-input>
                 @if (form.get('periodStartDate')?.invalid && form.get('periodStartDate')?.touched) {
                   <p class="field-error">{{ getErrorMessage('periodStartDate') }}</p>
                 }
@@ -58,8 +58,8 @@
 
               <div class="field-group">
                 <label for="bg-end" class="field-label">Period End <span class="required-star">*</span></label>
-                <input id="bg-end" type="date" class="field-input" formControlName="periodEndDate"
-                  [class.field-input--error]="form.get('periodEndDate')?.invalid && form.get('periodEndDate')?.touched" />
+                <cms-date-input inputId="bg-end" formControlName="periodEndDate"
+                  [invalid]="!!(form.get('periodEndDate')?.invalid && form.get('periodEndDate')?.touched)"></cms-date-input>
                 @if (form.get('periodEndDate')?.invalid && form.get('periodEndDate')?.touched) {
                   <p class="field-error">{{ getErrorMessage('periodEndDate') }}</p>
                 }

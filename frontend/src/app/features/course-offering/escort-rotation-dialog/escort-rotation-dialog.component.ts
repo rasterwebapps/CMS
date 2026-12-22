@@ -6,6 +6,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { EscortCandidate, EscortRotationPool } from '../../escort-rotation/escort-rotation.model';
 import { EscortRotationService } from '../../escort-rotation/escort-rotation.service';
 import { ToastService } from '../../../core/toast/toast.service';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 export interface EscortRotationDialogData {
   batchId: number;
@@ -18,7 +19,7 @@ export interface EscortRotationDialogData {
 @Component({
   selector: 'app-escort-rotation-dialog',
   standalone: true,
-  imports: [FormsModule, MatDialogModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [FormsModule, MatDialogModule, MatIconModule, MatProgressSpinnerModule, CmsDateInputComponent],
   templateUrl: './escort-rotation-dialog.component.html',
   styleUrl: './escort-rotation-dialog.component.scss',
 })

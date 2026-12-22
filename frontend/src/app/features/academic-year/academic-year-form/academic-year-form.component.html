@@ -102,9 +102,9 @@
                 <div class="field-group">
                   <label class="field-label">Start Date</label>
                   @if (!isViewMode()) {
-                    <input type="date" class="field-input" formControlName="startDate"
-                      [attr.min]="dateBounds().ayStartMin" [attr.max]="dateBounds().ayStartMax"
-                      [class.field-input--error]="isInvalid('startDate')" />
+                    <cms-date-input formControlName="startDate"
+                      [min]="dateBounds().ayStartMin" [max]="dateBounds().ayStartMax"
+                      [invalid]="!!(isInvalid('startDate'))" />
                     @if (isInvalid('startDate')) { <p class="field-error">{{ getError('startDate') }}</p> }
                   } @else {
                     <p class="ayf-view-value">{{ form.get('startDate')?.value | appDate }}</p>
@@ -113,9 +113,9 @@
                 <div class="field-group">
                   <label class="field-label">End Date</label>
                   @if (!isViewMode()) {
-                    <input type="date" class="field-input" formControlName="endDate"
-                      [attr.min]="dateBounds().ayEndMin" [attr.max]="dateBounds().ayEndMax"
-                      [class.field-input--error]="isInvalid('endDate')" />
+                    <cms-date-input formControlName="endDate"
+                      [min]="dateBounds().ayEndMin" [max]="dateBounds().ayEndMax"
+                      [invalid]="!!(isInvalid('endDate'))" />
                     @if (isInvalid('endDate')) { <p class="field-error">{{ getError('endDate') }}</p> }
                   } @else {
                     <p class="ayf-view-value">{{ form.get('endDate')?.value | appDate }}</p>
@@ -200,9 +200,9 @@
                   <div class="field-group">
                     <label class="field-label">Start Date</label>
                     @if (!isViewMode()) {
-                      <input type="date" class="field-input" formControlName="oddStartDate"
-                        [attr.min]="dateBounds().oddStartMin" [attr.max]="dateBounds().oddStartMax"
-                        [class.field-input--error]="isInvalid('oddStartDate')" />
+                      <cms-date-input formControlName="oddStartDate"
+                        [min]="dateBounds().oddStartMin" [max]="dateBounds().oddStartMax"
+                        [invalid]="!!(isInvalid('oddStartDate'))" />
                       @if (isInvalid('oddStartDate')) { <p class="field-error">{{ getError('oddStartDate') }}</p> }
                     } @else {
                       <p class="ayf-view-value">{{ form.get('oddStartDate')?.value | appDate }}</p>
@@ -211,9 +211,9 @@
                   <div class="field-group" [style.margin-bottom]="isViewMode() ? '0' : undefined">
                     <label class="field-label">End Date</label>
                     @if (!isViewMode()) {
-                      <input type="date" class="field-input" formControlName="oddEndDate"
-                        [attr.min]="dateBounds().oddEndMin" [attr.max]="dateBounds().oddEndMax"
-                        [class.field-input--error]="isInvalid('oddEndDate')" />
+                      <cms-date-input formControlName="oddEndDate"
+                        [min]="dateBounds().oddEndMin" [max]="dateBounds().oddEndMax"
+                        [invalid]="!!(isInvalid('oddEndDate'))" />
                       @if (isInvalid('oddEndDate')) { <p class="field-error">{{ getError('oddEndDate') }}</p> }
                     } @else {
                       <p class="ayf-view-value">{{ form.get('oddEndDate')?.value | appDate }}</p>
@@ -290,9 +290,9 @@
                   <div class="field-group">
                     <label class="field-label">Start Date</label>
                     @if (!isViewMode()) {
-                      <input type="date" class="field-input" formControlName="evenStartDate"
-                        [attr.min]="dateBounds().evenStartMin" [attr.max]="dateBounds().evenStartMax"
-                        [class.field-input--error]="isInvalid('evenStartDate')" />
+                      <cms-date-input formControlName="evenStartDate"
+                        [min]="dateBounds().evenStartMin" [max]="dateBounds().evenStartMax"
+                        [invalid]="!!(isInvalid('evenStartDate'))" />
                       @if (isInvalid('evenStartDate')) { <p class="field-error">{{ getError('evenStartDate') }}</p> }
                     } @else {
                       <p class="ayf-view-value">{{ form.get('evenStartDate')?.value | appDate }}</p>
@@ -301,9 +301,9 @@
                   <div class="field-group" [style.margin-bottom]="isViewMode() ? '0' : undefined">
                     <label class="field-label">End Date</label>
                     @if (!isViewMode()) {
-                      <input type="date" class="field-input" formControlName="evenEndDate"
-                        [attr.min]="dateBounds().evenEndMin" [attr.max]="dateBounds().evenEndMax"
-                        [class.field-input--error]="isInvalid('evenEndDate')" />
+                      <cms-date-input formControlName="evenEndDate"
+                        [min]="dateBounds().evenEndMin" [max]="dateBounds().evenEndMax"
+                        [invalid]="!!(isInvalid('evenEndDate'))" />
                       @if (isInvalid('evenEndDate')) { <p class="field-error">{{ getError('evenEndDate') }}</p> }
                     } @else {
                       <p class="ayf-view-value">{{ form.get('evenEndDate')?.value | appDate }}</p>
@@ -529,9 +529,9 @@
                   <div class="field-group">
                     <label class="field-label">Fee Due Date</label>
                     @if (!isViewMode()) {
-                      <input type="date" class="field-input" formControlName="oddDueDate"
-                        [attr.min]="dateBounds().oddDueMin" [attr.max]="dateBounds().oddDueMax"
-                        [class.field-input--error]="isInvalid('oddDueDate')" />
+                      <cms-date-input formControlName="oddDueDate"
+                        [min]="dateBounds().oddDueMin" [max]="dateBounds().oddDueMax"
+                        [invalid]="!!(isInvalid('oddDueDate'))" />
                       @if (isInvalid('oddDueDate')) { <p class="field-error">{{ getError('oddDueDate') }}</p> }
                     } @else {
                       <p class="ayf-view-value">{{ form.get('oddDueDate')?.value | appDate }}</p>
@@ -578,9 +578,9 @@
                   <div class="field-group">
                     <label class="field-label">Fee Due Date</label>
                     @if (!isViewMode()) {
-                      <input type="date" class="field-input" formControlName="evenDueDate"
-                        [attr.min]="dateBounds().evenDueMin" [attr.max]="dateBounds().evenDueMax"
-                        [class.field-input--error]="isInvalid('evenDueDate')" />
+                      <cms-date-input formControlName="evenDueDate"
+                        [min]="dateBounds().evenDueMin" [max]="dateBounds().evenDueMax"
+                        [invalid]="!!(isInvalid('evenDueDate'))" />
                       @if (isInvalid('evenDueDate')) { <p class="field-error">{{ getError('evenDueDate') }}</p> }
                     } @else {
                       <p class="ayf-view-value">{{ form.get('evenDueDate')?.value | appDate }}</p>

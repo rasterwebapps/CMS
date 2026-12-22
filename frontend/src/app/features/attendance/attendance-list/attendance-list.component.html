@@ -40,12 +40,11 @@
         [selectedValue]="selectedSubjectId()" (selectedValueChange)="onSubjectChange($event)"
       />
 
-      <input
-        type="date"
-        class="mlp-filter-select"
+      <cms-date-input
+        size="compact"
         [value]="filterDate()"
-        (change)="onDateChange($any($event.target).value)"
-        aria-label="Filter by date"
+        (valueChange)="onDateChange($event)"
+        ariaLabel="Filter by date"
       />
 
       <cms-infinite-select

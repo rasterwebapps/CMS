@@ -138,7 +138,7 @@
 
             <div class="field-group">
               <label for="mv-expiry" class="field-label">Expiry Date</label>
-              <input id="mv-expiry" type="date" class="field-input" formControlName="expiryDate" [disabled]="!form.value.batchOrSerialNo?.trim()" />
+              <cms-date-input inputId="mv-expiry" formControlName="expiryDate" [disabled]="!form.value.batchOrSerialNo?.trim()"></cms-date-input>
               @if (!form.value.batchOrSerialNo?.trim()) {
                 <p class="field-hint">Enter a batch/serial number first</p>
               }

@@ -42,8 +42,8 @@
     @if (viewMode() === 'day') {
       <label class="day-picker">
         <span class="day-picker__label">Date</span>
-        <input type="date" class="field-input" [ngModel]="dayDate()" (ngModelChange)="onDayDateChange($event)"
-          [min]="dayMin" [max]="dayMax" aria-label="Day date" />
+        <cms-date-input size="compact" [ngModel]="dayDate()" (ngModelChange)="onDayDateChange($event)"
+          [min]="dayMin" [max]="dayMax" ariaLabel="Day date" />
       </label>
     }
 

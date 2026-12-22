@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transfer Certificate (TC) &amp; Course Completion Certificate (CCC) — User Guide</title>
+  <link rel="stylesheet" href="assets/guide-style.css" />
+  <style>
+    body { font-size: 10.5pt; line-height: 1.5; }
+    .guide-header { border-radius: 0 0 8px 8px; padding: 1.6rem 2rem; }
+    .guide-header h1 { color: #ffffff; border-bottom: none; padding-bottom: 0; margin: 0 0 0.35rem 0; font-size: 1.65rem; }
+    .toc { padding: 1rem 1.4rem; margin-bottom: 1.5rem; page-break-inside: avoid; }
+    .toc h3 { margin: 0 0 0.6rem 0; color: var(--sks-primary); }
+    .toc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 1.5rem; margin: 0; padding-left: 1.2rem; font-size: 9.8pt; }
+    .toc-grid a { color: var(--sks-primary); text-decoration: none; }
+    pre.flow-diagram { font-size: 7.8pt; line-height: 1.38; padding: 0.9rem 1.1rem; overflow: visible; }
+    table { font-size: 9.5pt; margin: 0.75rem 0 1.2rem 0; }
+    td, th { padding: 0.42rem 0.65rem; vertical-align: top; }
+    h2 { font-size: 1.25rem; margin-top: 1.4rem; }
+    h3 { font-size: 1.05rem; margin-top: 1.1rem; }
+    blockquote { font-style: normal; font-size: 9.8pt; }
+    @page {
+      size: A4;
+      margin: 1.4cm 1.6cm;
+      @bottom-center {
+        content: "SKS College Of Nursing — TC & CCC Certificate Issuance User Guide | Page " counter(page) " of " counter(pages);
+        font-size: 8.5pt;
+        color: #555;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="guide-header">
+    <div class="college-name">SKS College Of Nursing · OneCMS</div>
+    <h1>Transfer Certificate (TC) &amp; Course Completion Certificate (CCC) — User Guide</h1>
+    <p class="subtitle">Step-by-Step Operations Manual: Single Issue, Bulk Cohort Issue, Pending Approvals (Maker–Checker), Printing, Re-issue &amp; Audit Archive · Version 1.0 | December 2026</p>
+  </header>
+
+  <nav class="toc" role="doc-toc">
+  <h3>Table of Contents</h3>
+  <ul class="toc-grid">
+    <li><a href="#1-overview">1. Overview</a></li>
+    <li><a href="#2-roles-permissions-matrix">2. Roles &amp; Permissions Matrix</a></li>
+    <li><a href="#3-one-time-setup-prerequisites-admin">3. One-Time Setup Prerequisites (Admin)</a></li>
+    <li><a href="#4-certificate-numbering-auto-prefilled-dates">4. Certificate Numbering &amp; Auto-Prefilled Dates</a></li>
+    <li><a href="#5-consolidated-clearance-eligibility-check">5. Consolidated Clearance &amp; Eligibility Check</a></li>
+    <li><a href="#6-workflow-1-issuing-a-single-tc-or-ccc">6. Workflow 1: Issuing a Single TC or CCC</a></li>
+    <li><a href="#7-workflow-2-bulk-issue-for-a-graduated-cohort">7. Workflow 2: Bulk Issue for a Graduated Cohort</a></li>
+    <li><a href="#8-workflow-3-pending-approvals-makerchecker-queue">8. Workflow 3: Pending Approvals (Maker–Checker Queue)</a></li>
+    <li><a href="#9-workflow-4-printing-reprinting-print-packs">9. Workflow 4: Printing, Reprinting &amp; Print Packs</a></li>
+    <li><a href="#10-workflow-5-edited-re-issue-version-history-cancellation">10. Workflow 5: Edited Re-issue, Version History &amp; Cancellation</a></li>
+    <li><a href="#11-exporting-the-certificates-register">11. Exporting the Certificates Register</a></li>
+    <li><a href="#12-troubleshooting-faqs">12. Troubleshooting &amp; FAQs</a></li>
+  </ul>
+</nav>
+
+  <main>
+<h2 id="1-overview">1. Overview</h2>
+<p>The <strong>Certificates</strong> module in OneCMS manages the complete lifecycle of official student exit certificates:</p>
+<ul>
+<li><strong>Transfer Certificate (TC):</strong> Issued to students who have <strong>Graduated</strong>, <strong>Withdrawn</strong>, or been <strong>Expelled</strong> from the college.</li>
+<li><strong>Course Completion Certificate (CCC):</strong> Issued exclusively to <strong>Graduated</strong> students who have zero unresolved academic arrears.</li>
+</ul>
+<p>Every issued certificate PDF is <strong>permanently archived in MinIO</strong> at the moment of issuance. Reprinting always streams the exact original archived PDF—never regenerating it—ensuring tamper-proof audit compliance.</p>
+<h3 id="where-to-access">Where to Access</h3>
+<p>Navigate via the left sidebar:</p>
+<blockquote><p><strong>Student Management → Certificates</strong> (<code>/certificates</code>)</p></blockquote>
+<h3 id="screen-layout-at-a-glance">Screen Layout at a Glance</h3>
+<table><thead><tr><th>Area</th><th>What It Shows</th></tr></thead><tbody><tr><td><strong>Header Actions</strong></td><td><strong>Export Excel</strong>, <strong>Export PDF</strong>, <strong>Print Pack (N)</strong> (when rows are selected), <strong>Issue TC</strong>, and <strong>Issue CCC</strong></td></tr><tr><td><strong>KPI Summary Strip</strong></td><td>4 live counters: <strong>Active Transfer Certificates</strong>, <strong>Active Course Completion</strong>, <strong>Pending Admin Approvals</strong> (highlighted when &gt; 0), and <strong>Superseded / Cancelled Archive</strong></td></tr><tr><td><strong>Tab 1: Certificates Register</strong></td><td>Searchable, filterable, sortable table of all issued, superseded, and cancelled certificates with Print, Version History, Re-issue, and Cancel actions</td></tr><tr><td><strong>Tab 2: Pending Approvals</strong></td><td>2-step <strong>Maker–Checker</strong> approval queue for Clearance Overrides and Edited Re-issue requests (with live badge count)</td></tr><tr><td><strong>Tab 3: Bulk Issue (Cohort)</strong></td><td>Batch issuance of TC or CCC (separately) for cleared graduated students in a cohort, followed by a single Merged Print Pack download</td></tr></tbody></table>
+<hr />
+<h2 id="2-roles-permissions-matrix">2. Roles &amp; Permissions Matrix</h2>
+<p>Certificate actions are controlled by 8 granular permissions. By default, <strong>College Admin</strong> (<code>COLLEGE_ADMIN</code> / <code>collegeadmin</code>) holds all 8 permissions. Office/Registrar staff can be granted standard operational permissions while reserving override, approval, and cancellation rights for College Admin.</p>
+<table><thead><tr><th>Permission Code</th><th>Capability</th><th>Typical Role</th></tr></thead><tbody><tr><td><code>CERTIFICATE_VIEW</code></td><td>Open Certificates screen, view Register, Pending Approvals, Version History, and preview PDFs</td><td>All authorized staff</td></tr><tr><td><code>CERTIFICATE_ISSUE</code></td><td>Issue clean TC/CCC (single &amp; bulk), print first official copy, and submit Maker approval requests</td><td>Office Staff / Registrar / Admin</td></tr><tr><td><code>CERTIFICATE_REPRINT</code></td><td>Reprint an already-printed official certificate (streams archived MinIO copy)</td><td>Office Staff / Registrar / Admin</td></tr><tr><td><code>CERTIFICATE_EXPORT</code></td><td>Export Certificates Register to Excel (<code>.xlsx</code>) or PDF (<code>.pdf</code>)</td><td>Office Staff / Admin</td></tr><tr><td><code>CERTIFICATE_DATE_OVERRIDE</code></td><td>Edit auto-prefilled <strong>Course Start Date</strong> or <strong>Date of Leaving</strong> (mandatory reason required)</td><td>College Admin</td></tr><tr><td><code>CERTIFICATE_CLEARANCE_OVERRIDE</code></td><td>Issue directly despite pending dues, or Approve/Reject <code>CLEARANCE_OVERRIDE</code> requests</td><td>College Admin</td></tr><tr><td><code>CERTIFICATE_REISSUE_APPROVE</code></td><td>Supersede &amp; re-issue directly (v+1), or Approve/Reject <code>EDITED_REISSUE</code> requests</td><td>College Admin</td></tr><tr><td><code>CERTIFICATE_CANCEL</code></td><td>Cancel an active <code>ISSUED</code> certificate (mandatory reason required; PDF remains archived)</td><td>College Admin</td></tr></tbody></table>
+<hr />
+<h2 id="3-one-time-setup-prerequisites-admin">3. One-Time Setup Prerequisites (Admin)</h2>
+<p>Before issuing the first TC or CCC, verify these three configurations:</p>
+<h3 id="31-institution-branding-print-mode">3.1 Institution Branding &amp; Print Mode</h3>
+<p>Go to <strong>Preferences → Settings → Branding</strong>:</p>
+<table><thead><tr><th>Setting</th><th>Purpose</th><th>Example</th></tr></thead><tbody><tr><td><strong>College Short Code</strong></td><td>Prefix in every certificate number <em>(Mandatory)</em></td><td><code>SKSCON</code></td></tr><tr><td><strong>Affiliating University</strong></td><td>Printed on letterhead and CCC body <em>(Mandatory)</em></td><td><code>The Tamil Nadu Dr. M.G.R. Medical University, Chennai.</code></td></tr><tr><td><strong>Govt. Approval / Recognition Details / Website</strong></td><td>Printed in the official letterhead header</td><td><code>Approved by Govt. Of Tamil Nadu...</code></td></tr><tr><td><strong>College Logo</strong></td><td>Upload <strong>PNG or JPG</strong> (max 2 MB). <em>SVG logos are skipped in server-side PDFs.</em></td><td>College emblem <code>.png</code></td></tr><tr><td><strong>Certificate Letterhead Mode</strong></td><td>Choose <strong>Full Letterhead (Blank A4 Paper)</strong> or <strong>Pre-Printed Stationery (Leave Top Blank)</strong></td><td><code>FULL_LETTERHEAD</code></td></tr><tr><td><strong>Pre-Printed Top Margin (mm)</strong></td><td>Shown when Pre-Printed Stationery is selected (20–120 mm, default <code>45</code> mm)</td><td><code>45</code></td></tr></tbody></table>
+<h3 id="32-course-certificate-metadata">3.2 Course Certificate Metadata</h3>
+<p>Go to <strong>Preferences → Courses → Edit Course</strong>:</p>
+<table><thead><tr><th>Field</th><th>Required For</th><th>Example</th></tr></thead><tbody><tr><td><strong>Certificate Code</strong></td><td>TC &amp; CCC (used in certificate number)</td><td><code>B.Sc.(N)</code></td></tr><tr><td><strong>Certificate Short Name</strong></td><td>TC &amp; CCC (exact casing preserved)</td><td><code>B.Sc. Nursing</code></td></tr><tr><td><strong>Certificate Full Name</strong></td><td>CCC (formal degree title in certificate body)</td><td><code>Bachelor of Science in Nursing</code></td></tr><tr><td><strong>Certificate Duration (Years)</strong></td><td>Optional override (defaults to Program duration)</td><td><code>4</code> (or <code>2</code> for Post Basic B.Sc.)</td></tr></tbody></table>
+<h3 id="33-student-profile-completeness">3.3 Student Profile Completeness</h3>
+<p>The system automatically validates the student&#x27;s profile before enabling issuance:</p>
+<table><thead><tr><th>Requirement</th><th>Transfer Certificate (TC)</th><th>Course Completion Certificate (CCC)</th></tr></thead><tbody><tr><td><strong>Allowed Student Status</strong></td><td><code>GRADUATED</code>, <code>WITHDRAWN</code>, or <code>EXPELLED</code></td><td><code>GRADUATED</code> only</td></tr><tr><td><strong>Academic Arrears</strong></td><td>Not blocked</td><td>Zero unresolved <code>FAIL</code> published exam results</td></tr><tr><td><strong>University Register Number</strong></td><td>Required for <code>GRADUATED</code> <em>(falls back to Admission No for <code>WITHDRAWN</code>/<code>EXPELLED</code>)</em></td><td>Always required</td></tr><tr><td><strong>Admission Number &amp; Gender</strong></td><td>Required</td><td>Required</td></tr><tr><td><strong>DOB, Father&#x27;s Name, Mother&#x27;s Name, Nationality, Religion, Community</strong></td><td>All 6 required</td><td>Not required</td></tr></tbody></table>
+<hr />
+<h2 id="4-certificate-numbering-auto-prefilled-dates">4. Certificate Numbering &amp; Auto-Prefilled Dates</h2>
+<h3 id="41-deterministic-certificate-number-format">4.1 Deterministic Certificate Number Format</h3>
+<p>Certificate numbers are generated automatically and guaranteed unique across active certificates:</p>
+<pre class="flow-diagram">{CollegeShortCode}/{CourseCertificateCode}/{TC|CC}-{LeavingYear}/{RegisterOrAdmissionNo}
+
+Examples:
+  TC  →  SKSCON/B.Sc.(N)/TC-2026/660021607002
+  CCC →  SKSCON/B.Sc.(N)/CC-2026/660021607002</pre>
+<ul>
+<li>At most <strong>one active <code>ISSUED</code> TC</strong> and <strong>one active <code>ISSUED</code> CCC</strong> can exist per student at any time.</li>
+<li>A live <strong>Preview Certificate No</strong> updates automatically in the issuance dialog if you change the Date of Leaving year.</li>
+</ul>
+<h3 id="42-date-auto-prefill-override-rules">4.2 Date Auto-Prefill &amp; Override Rules</h3>
+<p>To prevent accidental tampering, <strong>Course Start Date</strong> and <strong>Date of Leaving</strong> are auto-prefilled from system records (displayed with a source badge) and locked for users without <code>CERTIFICATE_DATE_OVERRIDE</code>:</p>
+<ul>
+<li><strong>Course Start Date priority:</strong> (1) Term 1 Start Date → (2) Earliest Term Enrollment Start Date → (3) Cohort Academic Year Start Date → (4) Admission Date fallback. <em>(Student Admission Date is never mutated.)</em></li>
+<li><strong>Date of Leaving priority:</strong> (1) Student <code>Leaving Date</code> (shared single source of truth across TC &amp; CCC) → (2) Final completed Term End Date → (3) Graduation Promotion Decision Date → (4) Manual entry if none exists.</li>
+<li><strong>Sibling Sync Warning:</strong> If an active TC already exists with a different Date of Leaving than the CCC you are issuing (or vice versa), the dialog shows an amber warning so both certificates stay consistent.</li>
+<li><strong>Date Override:</strong> Users with <code>CERTIFICATE_DATE_OVERRIDE</code> may edit auto-prefilled dates, but <strong>must</strong> enter a <strong>Date Override Reason</strong> (recorded in the audit log).</li>
+</ul>
+<hr />
+<h2 id="5-consolidated-clearance-eligibility-check">5. Consolidated Clearance &amp; Eligibility Check</h2>
+<p>Whenever you select a student in <strong>Issue TC</strong> or <strong>Issue CCC</strong>, OneCMS runs a live consolidated clearance check across all enabled modules:</p>
+<table><thead><tr><th>#</th><th>Category</th><th>Department</th><th>Blocking?</th><th>What Is Checked</th></tr></thead><tbody><tr><td>1</td><td><strong>Academic Eligibility</strong></td><td>Academics</td><td><strong>Yes</strong></td><td>Eligible status (TC: Graduated/Withdrawn/Expelled; CCC: Graduated + zero unresolved arrears)</td></tr><tr><td>2</td><td><strong>College Fees</strong></td><td>Accounts</td><td><strong>Yes</strong></td><td>Unpaid semester/tuition/installment fees and outstanding term fee demands</td></tr><tr><td>3</td><td><strong>Penalties / Fines</strong></td><td>Accounts</td><td><strong>Yes</strong></td><td>Unpaid, unwaived late-fee or disciplinary penalties</td></tr><tr><td>4</td><td><strong>Cheque / DD Settlement</strong></td><td>Accounts</td><td><strong>Yes</strong></td><td>Uncleared cheques or demand drafts still pending bank realization</td></tr><tr><td>5</td><td><strong>Library Books</strong></td><td>Library</td><td><strong>Yes</strong></td><td>Any books currently <code>ISSUED</code>, <code>OVERDUE</code>, or <code>LOST</code></td></tr><tr><td>6</td><td><strong>Library Fines</strong></td><td>Library</td><td><strong>Yes</strong></td><td>Any unpaid library fines</td></tr><tr><td>7</td><td><strong>Hostel Clearance</strong></td><td>Hostel</td><td><strong>Yes</strong></td><td>Active hostel room allocation (room not yet vacated)</td></tr><tr><td>8</td><td><strong>Original Admission Documents</strong></td><td>Admissions Office</td><td><strong>No (Reminder)</strong></td><td>Verified original admission documents not yet marked Returned</td></tr></tbody></table>
+<ul>
+<li>Disabled modules appear as <strong>Not Applicable</strong> and do not block issuance.</li>
+<li>Click <strong>Re-check Clearance</strong> inside the dialog at any time after a student clears dues at the counter.</li>
+</ul>
+<hr />
+<h2 id="6-workflow-1-issuing-a-single-tc-or-ccc">6. Workflow 1: Issuing a Single TC or CCC</h2>
+<pre class="flow-diagram">  Click &quot;Issue TC&quot; or &quot;Issue CCC&quot;
+        │
+        ▼
+  Filter &amp; Select Eligible Student (active TC/CCC holders auto-excluded)
+        │
+        ▼
+  Review Consolidated Clearance Report &amp; Profile Completeness
+        │
+        ├── Profile Incomplete?
+        │     └──► Update Student / Course / Branding settings first
+        │
+        ├── All Clearances Passed?
+        │     └──► Click &quot;Issue TC/CCC &amp; Archive PDF&quot; ──► ISSUED (PDF archived)
+        │
+        └── Clearance Pending / Blocked?
+              ├── Has CERTIFICATE_CLEARANCE_OVERRIDE (Admin):
+              │     Enter Override Reason ──► &quot;Admin Override &amp; Issue PDF&quot; ──► ISSUED
+              └── Standard Staff (CERTIFICATE_ISSUE only):
+                    Enter Reason ──► &quot;Request College Admin Approval&quot;
+                                 ──► Pending Approvals Tab (PENDING)</pre>
+<h3 id="step-by-step-instructions">Step-by-Step Instructions</h3>
+<ol>
+<li>Open <strong>Student Management → Certificates</strong>.</li>
+<li>Click <strong>Issue TC</strong> (for Transfer Certificate) or <strong>Issue CCC</strong> (for Course Completion Certificate) in the top-right header.</li>
+<li><strong>Locate the student:</strong><ul><li>Filter by <strong>Academic Year</strong>, <strong>Program</strong>, <strong>Course</strong>, <strong>Student Status</strong> <em>(TC only)</em>, or type Name / Admission No / University Register No in <strong>Search Student</strong>.</li><li>By default, the picker shows <strong>Recent (last 6 months)</strong> students without an active certificate of that type. Click the <strong>All</strong> scope toggle to view older batches.</li></ul></li>
+<li>Click the student row to load their <strong>Consolidated Clearance &amp; Eligibility Report</strong>.</li>
+<li>Verify the <strong>Live Certificate No Preview</strong> and auto-prefilled dates:<ul><li><strong>Course Start Date</strong> &amp; <strong>Date of Leaving</strong> (edit only if permitted, with a mandatory Date Override Reason).</li><li><strong>Date of Issue</strong> (defaults to today).</li><li><strong>Conduct and Character:</strong> <code>EXCELLENT</code>, <code>VERY GOOD</code>, <code>GOOD</code>, or <code>SATISFACTORY</code>.</li><li><em>(TC only)</em> <strong>Reason for Leaving:</strong> <code>COURSE COMPLETED</code>, <code>DISCONTINUED</code>, or <code>OTHER</code> (custom text).</li><li><em>(TC only)</em> <strong>Whether Qualified for Promotion:</strong> <code>REFER THE MARK STATEMENT</code>, <code>YES — QUALIFIED FOR HIGHER STUDIES</code>, <code>NOT QUALIFIED</code>, or <code>OTHER</code> (custom text).</li></ul></li>
+<li><strong>Submit:</strong><ul><li>If all clearances pass → click <strong>Issue TC &amp; Archive PDF</strong> / <strong>Issue CCC &amp; Archive PDF</strong>.</li><li>If clearance has pending items:</li><li><strong>College Admin:</strong> Enter the <strong>Admin Clearance Override Reason</strong> and click <strong>Admin Override &amp; Issue PDF</strong>.</li><li><strong>Office Staff (Maker):</strong> Enter the <strong>Reason for Requesting College Admin Approval</strong> and click <strong>Request College Admin Approval</strong>. The request moves to <strong>Pending Approvals</strong>.</li></ul></li>
+</ol>
+<hr />
+<h2 id="7-workflow-2-bulk-issue-for-a-graduated-cohort">7. Workflow 2: Bulk Issue for a Graduated Cohort</h2>
+<p>Use <strong>Bulk Issue (Cohort)</strong> at graduation time to issue TC or CCC for an entire cleared batch in one run.</p>
+<blockquote><p><strong>Important Rules for Bulk Issue:</strong></p><ul><li>TC and CCC are always issued in <strong>separate runs</strong> (choose one type at a time).</li><li>Only <strong>GRADUATED</strong>, <strong>profile-complete</strong>, <strong>clearance-passed</strong> students without an active certificate are enabled for selection.</li><li><strong>Bulk Issue never allows Clearance Override or Date Override.</strong> Uncleared or incomplete students are shown as blocked with exact reasons and must be handled individually via Single Issue.</li><li>Each student is processed in an isolated transaction—if one student fails, all other selected students still succeed.</li></ul></blockquote>
+<h3 id="step-by-step-instructions">Step-by-Step Instructions</h3>
+<ol>
+<li>Click the <strong>Bulk Issue (Cohort)</strong> tab.</li>
+<li>Select <strong>Certificate Type</strong> (<code>Transfer Certificate (TC)</code> or <code>Course Completion Certificate (CCC)</code>).</li>
+<li>Select the <strong>Graduated Cohort</strong>. The preview table loads automatically showing each student&#x27;s Graduation Verification badge (<code>System-Verified</code> or <code>Legacy / Manual</code>), auto-resolved Course Start Date, Preview Certificate No, and <code>Ready to Issue</code> vs blocker reasons.</li>
+<li>Set the shared batch fields: <strong>Batch Date of Leaving</strong>, <strong>Issue Date</strong>, <strong>Default Conduct</strong>, and <em>(for TC)</em> <strong>Reason for Leaving</strong> &amp; <strong>Whether Qualified for Promotion</strong>.</li>
+<li>Use the header checkbox to select all eligible students (or select specific rows) and click <strong>Issue Selected (N)</strong>.</li>
+<li>When the green <strong>Bulk Run Complete</strong> banner appears showing issued vs skipped/failed counts, click <strong>Download Merged Print Pack (N)</strong> to print all newly issued certificates as a single combined PDF.</li>
+</ol>
+<hr />
+<h2 id="8-workflow-3-pending-approvals-makerchecker-queue">8. Workflow 3: Pending Approvals (Maker–Checker Queue)</h2>
+<p>The <strong>Pending Approvals</strong> tab handles the 2-step Maker–Checker workflow for requests submitted by staff who do not hold Admin override/re-issue permissions.</p>
+<pre class="flow-diagram">   MAKER (CERTIFICATE_ISSUE)          PENDING APPROVALS           CHECKER (ADMIN)
+  ───────────────────────────        ───────────────────         ──────────────────
+  [1] Issue TC/CCC with dues  ──►  CLEARANCE_OVERRIDE (PENDING) ──┐
+                                   • Live 6-Point Clearance       │
+                                   • Flags if dues INCREASED      ├──► Approve &amp; Issue
+                                                                  │    (APPROVED + PDF)
+  [2] Request Edited Re-issue ──►  EDITED_REISSUE (PENDING)     ──┤
+                                   • Side-by-side Field Diffs     ├──► Reject + Remarks
+                                                                  │    (REJECTED)
+  Maker or Admin clicks [Withdraw] ───────────────────────────────┴──► CANCELLED
+                                                                       (Withdrawn)</pre>
+<h3 id="81-reviewing-approving-requests-college-admin-checker">8.1 Reviewing &amp; Approving Requests (College Admin / Checker)</h3>
+<ol>
+<li>Open the <strong>Pending Approvals</strong> tab (the pill badge shows the count of <code>PENDING</code> requests).</li>
+<li>Use the status dropdown to switch between <strong>Pending Review</strong>, <strong>Approved</strong>, <strong>Rejected</strong>, <strong>Withdrawn</strong>, or <strong>All Requests</strong>.</li>
+<li>Inspect each pending card:<ul><li><strong>For <code>CLEARANCE_OVERRIDE</code>:</strong> Review the <strong>Request Reason</strong> and the <strong>Live 6-Point Clearance Status</strong> box (re-evaluated live when the tab loads).</li><li><strong>Stale Dues Delta Guard:</strong> If the student&#x27;s financial dues, unreturned library books, or hostel status <strong>increased</strong> since the Maker submitted the request, a red warning box appears and <strong>Approve &amp; Issue PDF</strong> is disabled until you tick: <em>&quot;I have reviewed the updated live dues and explicitly approve releasing this certificate.&quot;</em></li><li><strong>For <code>EDITED_REISSUE</code>:</strong> Review the <strong>Request Reason</strong> and the <strong>Field Diff Table</strong> (<code>Field | Previous | Proposed</code>), which highlights both edited certificate fields and any updated Student Profile fields (Name, Father&#x27;s/Mother&#x27;s Name, DOB, Register No).</li></ul></li>
+<li>Choose an action:<ul><li><strong>Approve &amp; Issue PDF:</strong> Generates the certificate PDF, archives it in MinIO (superseding v1 if it was a re-issue), marks the request <code>APPROVED</code>, and records the resulting certificate number.</li><li><strong>Reject:</strong> Opens a modal requiring mandatory <strong>Rejection Remarks</strong> and marks the request <code>REJECTED</code>. No certificate is issued.</li><li><strong>Withdraw:</strong> Available to the <strong>original requester</strong> or <strong>College Admin</strong> while status is <code>PENDING</code>. Marks the request <code>CANCELLED</code> (Withdrawn).</li></ul></li>
+</ol>
+<h3 id="82-automatic-closure-of-stale-requests">8.2 Automatic Closure of Stale Requests</h3>
+<ul>
+<li>If a student clears their pending dues later and someone issues their certificate directly (single or bulk), any open <code>PENDING</code> <code>CLEARANCE_OVERRIDE</code> request for that student and certificate type is <strong>automatically closed</strong> (<code>CANCELLED</code> — <em>&quot;Auto-closed: certificate issued directly&quot;</em>).</li>
+<li>Only <strong>one</strong> <code>PENDING</code> request per <code>(Student, Certificate Type, Request Type)</code> is allowed at a time.</li>
+</ul>
+<hr />
+<h2 id="9-workflow-4-printing-reprinting-print-packs">9. Workflow 4: Printing, Reprinting &amp; Print Packs</h2>
+<p>All printing flows through the <strong>Certificate Print Preview Modal</strong> and strictly streams the archived PDF from MinIO.</p>
+<ol>
+<li>In <strong>Certificates Register</strong>, click the <strong>Print</strong> icon (<code>print</code>) on an active <code>ISSUED</code> row (or <code>download</code> on an archived <code>SUPERSEDED</code>/<code>CANCELLED</code> row).</li>
+<li>The <strong>Print Preview</strong> modal loads the archived PDF in read-only mode. <strong>Opening Preview never increments the reprint counter.</strong></li>
+<li>Choose <strong>Print Document</strong> (opens the browser print dialog) or <strong>Download PDF</strong> (saves the <code>.pdf</code> file):<ul><li><strong>First Official Print:</strong> Recorded as <code>firstPrintedBy</code> / <code>firstPrintedAt</code>; <strong>Reprints count stays <code>0</code></strong>. Requires <code>CERTIFICATE_ISSUE</code> or <code>CERTIFICATE_REPRINT</code>.</li><li><strong>Subsequent Prints (Reprints):</strong> Increments <strong>Reprints</strong> (<code>reprintCount + 1</code>) and records <code>lastReprintedBy</code> / <code>lastReprintedAt</code>. Requires <code>CERTIFICATE_REPRINT</code>.</li><li><strong>Archived Copies (<code>SUPERSEDED</code> / <code>CANCELLED</code>):</strong> Downloadable for audit/reference by any user with <code>CERTIFICATE_VIEW</code>.</li></ul></li>
+<li><strong>Merged Print Pack (Batch Print):</strong><ul><li>Tick the checkboxes on up to <strong>100 active <code>ISSUED</code> rows</strong> in the Certificates Register.</li><li>Click <strong>Print Pack (N)</strong> in the top header to preview, print, or download all selected archived PDFs merged into one file (<code>Certificates_Print_Pack_YYYY-MM-DD.pdf</code>).</li></ul></li>
+</ol>
+<hr />
+<h2 id="10-workflow-5-edited-re-issue-version-history-cancellation">10. Workflow 5: Edited Re-issue, Version History &amp; Cancellation</h2>
+<h3 id="when-to-use-which-action">When to Use Which Action</h3>
+<table><thead><tr><th>Situation</th><th>Correct Action</th><th>What Happens to the Old PDF</th></tr></thead><tbody><tr><td>Student lost their physical copy; <strong>no details changed</strong></td><td><strong>Reprint</strong> (<code>print</code> icon)</td><td>Same archived PDF is streamed; reprint count increments</td></tr><tr><td>Typo in name/DOB/conduct/dates; <strong>details changed</strong></td><td><strong>Re-issue Edited Copy</strong> (<code>edit_document</code> icon)</td><td>Old version marked <code>SUPERSEDED</code> (PDF kept in MinIO); new version <strong>v+1</strong> generated &amp; marked <code>ISSUED</code></td></tr><tr><td>Certificate issued in error to wrong student / should be voided</td><td><strong>Cancel Certificate</strong> (<code>cancel</code> icon)</td><td>Marked <code>CANCELLED</code> (PDF kept in MinIO); student has no active certificate until a new one is issued</td></tr></tbody></table>
+<h3 id="101-re-issuing-an-edited-copy">10.1 Re-issuing an Edited Copy</h3>
+<ol>
+<li>If student identity details changed (Name, Father&#x27;s/Mother&#x27;s Name, DOB, University Register No), <strong>update the Student Profile first</strong>—Re-issue automatically refreshes these fields from the Student Profile.</li>
+<li>On the active <code>ISSUED</code> row in <strong>Certificates Register</strong>, click the <strong>Edit / Re-issue</strong> icon (<code>edit_document</code>).</li>
+<li>Update any certificate fields (<code>Date of Issue</code>, <code>Conduct</code>, <code>Reason for Leaving</code>, <code>Promotion Qualification</code>, and—if you have <code>CERTIFICATE_DATE_OVERRIDE</code>—<code>Course Start Date</code> or <code>Date of Leaving</code> with a mandatory Date Override Reason).</li>
+<li>Enter the mandatory <strong>Reason for Edited Re-issue</strong>.</li>
+<li>Click <strong>Supersede &amp; Issue v+1</strong> <em>(College Admin)</em> or <strong>Submit for College Admin Approval</strong> <em>(Maker → lands in Pending Approvals)</em>.</li>
+</ol>
+<h3 id="102-viewing-version-history">10.2 Viewing Version History</h3>
+<ul>
+<li>Click the <strong>History</strong> icon (<code>history</code>) on any row in <strong>Certificates Register</strong> to open the <strong>Version History</strong> slide-over drawer.</li>
+<li>It lists every version (<code>v1</code>, <code>v2</code>, ...) in descending order with status badges, issuer, dates, conduct, reprint counts, re-issue/cancellation reasons, and buttons to download any archived version.</li>
+</ul>
+<h3 id="103-cancelling-an-issued-certificate">10.3 Cancelling an Issued Certificate</h3>
+<ul>
+<li>Users with <code>CERTIFICATE_CANCEL</code> can click the red <strong>Cancel</strong> icon (<code>cancel</code>) on any active <code>ISSUED</code> row, enter a mandatory <strong>Cancellation Reason</strong>, and confirm.</li>
+<li>The certificate status becomes <code>CANCELLED</code> (its PDF stays in MinIO for audit). If a new certificate is later issued for the same student and type, it automatically links to the prior chain as the next version.</li>
+</ul>
+<hr />
+<h2 id="11-exporting-the-certificates-register">11. Exporting the Certificates Register</h2>
+<p>Users with <code>CERTIFICATE_EXPORT</code> can export the currently filtered register view:</p>
+<ol>
+<li>On the <strong>Certificates Register</strong> tab, apply any combination of <strong>Search</strong>, <strong>Certificate Type</strong>, and <strong>Status</strong> filters.</li>
+<li>Click <strong>Export Excel</strong> (<code>certificates-register.xlsx</code>) or <strong>Export PDF</strong> (<code>certificates-register.pdf</code>) in the top-right header.</li>
+</ol>
+<hr />
+<h2 id="12-troubleshooting-faqs">12. Troubleshooting &amp; FAQs</h2>
+<table><thead><tr><th>Issue / Message</th><th>Cause &amp; Resolution</th></tr></thead><tbody><tr><td><strong>Student does not appear in Issue TC / Issue CCC picker</strong></td><td>1. Check the <strong>Recent vs All</strong> toggle—switch to <strong>All</strong> for students who exited more than 6 months ago.<br />2. Students who already have an active <code>ISSUED</code> TC/CCC are automatically excluded—use <strong>Re-issue</strong> on the Register instead.<br />3. Verify the student&#x27;s status on Student Profile (<code>GRADUATED</code>/<code>WITHDRAWN</code>/<code>EXPELLED</code> for TC; <code>GRADUATED</code> only for CCC).</td></tr><tr><td><strong>Profile / Eligibility Requirements Incomplete</strong></td><td>Fix the listed missing fields on <strong>Student Profile</strong> (DOB, Parents&#x27; Names, Religion, Community, Register No), <strong>Preferences → Courses</strong> (Certificate Code / Short Name / Full Name), or <strong>Preferences → Settings → Branding</strong> (College Short Code / Affiliating University).</td></tr><tr><td><strong>Approve &amp; Issue PDF button is disabled on a Clearance Override request</strong></td><td>Student dues or clearance blockers <strong>increased</strong> after the request was submitted. Review the updated live blockers and tick the explicit acknowledgement checkbox to enable approval.</td></tr><tr><td><strong>Cannot edit Course Start Date or Date of Leaving</strong></td><td>Auto-prefilled dates are locked unless your role has <code>CERTIFICATE_DATE_OVERRIDE</code>. Contact College Admin.</td></tr><tr><td><strong>Printed certificate does not align with pre-printed college letterhead</strong></td><td>Go to <strong>Preferences → Settings → Branding → Certificate Print Settings</strong>, set <strong>Certificate Letterhead Mode</strong> to <code>Pre-Printed Stationery (Leave Top Blank)</code>, and tune <strong>Pre-Printed Top Margin (mm)</strong> (20–120 mm, default 45 mm).</td></tr><tr><td><strong>Logo does not appear on the PDF certificate</strong></td><td>Upload a <strong>PNG or JPG</strong> logo in <strong>Settings → Branding</strong> (SVG logos are skipped by the PDF generator).</td></tr><tr><td><strong>Print button shows error on second print</strong></td><td>The first print is allowed with <code>CERTIFICATE_ISSUE</code>, but subsequent prints require <code>CERTIFICATE_REPRINT</code>. Ask your administrator to grant <code>CERTIFICATE_REPRINT</code>.</td></tr></tbody></table>
+<hr />
+<p><strong>SKS College Of Nursing · OneCMS Documentation</strong><br /><strong>Transfer Certificate (TC) &amp; Course Completion Certificate (CCC) User Guide — v1.0</strong></p>
+  </main>
+</body>
+</html>

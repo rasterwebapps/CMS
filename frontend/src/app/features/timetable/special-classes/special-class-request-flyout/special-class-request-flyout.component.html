@@ -61,7 +61,7 @@
       </div>
       <div class="field-group">
         <label class="field-label" for="scf-date">{{ isRecurring ? 'Start Date' : 'Date' }} <span class="field-required">*</span></label>
-        <input id="scf-date" type="date" class="field-input" [(ngModel)]="occurrenceDate" [min]="minOccurrenceDate" />
+        <cms-date-input inputId="scf-date" [(ngModel)]="occurrenceDate" [min]="minOccurrenceDate" />
         <p class="field-hint">Only a day with no regular instruction — a Sunday, a non-working Saturday, or a
           declared holiday — is accepted{{ isRecurring ? ' (checked separately for each week)' : '' }}.</p>
       </div>
@@ -76,7 +76,7 @@
       @if (isRecurring) {
         <div class="field-group">
           <label class="field-label" for="scf-end-date">End Date <span class="field-required">*</span></label>
-          <input id="scf-end-date" type="date" class="field-input" [(ngModel)]="endDate"
+          <cms-date-input inputId="scf-end-date" [(ngModel)]="endDate"
                  [min]="occurrenceDate || minOccurrenceDate" />
         </div>
       }
@@ -162,7 +162,7 @@
       </div>
       <div class="field-group">
         <label class="field-label" for="scf-r-target-date">Onto Date <span class="field-required">*</span></label>
-        <input id="scf-r-target-date" type="date" class="field-input" [(ngModel)]="targetDate" />
+        <cms-date-input inputId="scf-r-target-date" [(ngModel)]="targetDate" />
       </div>
       <div class="field-group">
         <label class="field-label" for="scf-r-reason">Reason</label>

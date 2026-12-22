@@ -8,6 +8,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 import { InrPipe } from '../../../../../shared/pipes/inr.pipe';
 import { AppDatePipe } from '../../../../../shared/pipes/app-date.pipe';
+import { CmsDateInputComponent } from '../../../../../shared/date-input/date-input.component';
 import { ToastService } from '../../../../../core/toast/toast.service';
 import { PermissionService } from '../../../../../core/permissions/permission.service';
 import { CashSettlementService } from '../../cash-settlement.service';
@@ -30,6 +31,7 @@ type TreasurySubTab = 'deposits' | 'cheques';
     MatProgressSpinnerModule,
     InrPipe,
     AppDatePipe,
+    CmsDateInputComponent,
   ],
   templateUrl: './bank-deposits-cheques.component.html',
   styleUrl: './bank-deposits-cheques.component.scss',

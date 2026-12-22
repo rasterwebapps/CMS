@@ -41,6 +41,7 @@ import { CmsTourButtonComponent } from '../../../shared/tour/tour-button.compone
 import { TourService } from '../../../shared/tour/tour.service';
 import { ACADEMIC_YEAR_FORM_TOUR, ACADEMIC_YEAR_FORM_FLOW_MAP } from '../../../shared/tour/tours/academic-year.tours';
 import { CmsTipsCardComponent, CmsTip } from '../../../shared/tips-card/tips-card.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { AppDatePipe } from '../../../shared/pipes/app-date.pipe';
 import { scrollToFirstInvalid } from '../../../shared/utils/scroll-to-invalid';
 import { TermAdvanceChecklistDialogComponent } from '../term-advance-checklist-dialog/term-advance-checklist-dialog.component';
@@ -50,7 +51,7 @@ import { TermAdvanceChecklistDialogComponent } from '../term-advance-checklist-d
   standalone: true,
   imports: [
     RouterLink, ReactiveFormsModule, MatDialogModule,
-    CmsTourButtonComponent, CmsTipsCardComponent, AppDatePipe,
+    CmsTourButtonComponent, CmsTipsCardComponent, CmsDateInputComponent, AppDatePipe,
   ],
   templateUrl: './academic-year-form.component.html',
   styleUrl: './academic-year-form.component.scss',

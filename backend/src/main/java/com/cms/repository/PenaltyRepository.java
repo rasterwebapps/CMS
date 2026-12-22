@@ -25,6 +25,8 @@ public interface PenaltyRepository extends JpaRepository<Penalty, Long> {
 
     List<Penalty> findByStudentIdAndIsPaidFalse(Long studentId);
 
+    List<Penalty> findByStudentIdInAndIsPaidFalse(Collection<Long> studentIds);
+
     List<Penalty> findByStudentIdAndIsPaidTrueOrderByPaymentDateDescIdDesc(Long studentId);
 
     Optional<Penalty> findByReceiptNumber(String receiptNumber);

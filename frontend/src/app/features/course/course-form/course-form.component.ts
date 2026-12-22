@@ -85,6 +85,10 @@ export class CourseFormComponent implements OnInit {
     specialization: [''],
     programId: [null as number | null, [Validators.required]],
     isActive: [true],
+    certificateFullName: ['', [Validators.maxLength(200)]],
+    certificateShortName: ['', [Validators.maxLength(100)]],
+    certificateCode: ['', [Validators.maxLength(30)]],
+    certificateDurationYears: [null as number | null, [Validators.min(1), Validators.max(10)]],
   });
 
   constructor() {
@@ -167,6 +171,12 @@ export class CourseFormComponent implements OnInit {
       specialization: this.form.value.specialization?.trim() || null,
       programId: this.form.value.programId,
       isActive: this.form.value.isActive,
+      certificateFullName: this.form.value.certificateFullName?.trim() || null,
+      certificateShortName: this.form.value.certificateShortName?.trim() || null,
+      certificateCode: this.form.value.certificateCode?.trim() || null,
+      certificateDurationYears: this.form.value.certificateDurationYears
+        ? Number(this.form.value.certificateDurationYears)
+        : null,
     };
 
     this.saving.set(true);
@@ -216,6 +226,10 @@ export class CourseFormComponent implements OnInit {
           specialization: course.specialization,
           programId: course.program?.id,
           isActive: course.isActive,
+          certificateFullName: course.certificateFullName ?? '',
+          certificateShortName: course.certificateShortName ?? '',
+          certificateCode: course.certificateCode ?? '',
+          certificateDurationYears: course.certificateDurationYears ?? null,
         });
         this.loading.set(false);
       },

@@ -42,8 +42,8 @@
     </div>
 
     @if (viewMode() === 'DATE') {
-      <input type="date" class="field-input field-input--inline field-input--narrow" [ngModel]="selectedDate" (ngModelChange)="onDateChange($event)"
-        [min]="dayMin" [max]="dayMax" aria-label="Date" />
+      <cms-date-input class="toolbar-date-input" size="compact" [ngModel]="selectedDate" (ngModelChange)="onDateChange($event)"
+        [min]="dayMin" [max]="dayMax" ariaLabel="Date" />
     } @else {
       <cms-infinite-select
         label="Day of week" ariaLabel="Day of week" searchPlaceholder="Search days…"

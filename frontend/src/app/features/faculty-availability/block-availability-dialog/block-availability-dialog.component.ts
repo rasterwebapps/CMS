@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 export interface BlockAvailabilityDialogData {
   facultyName: string;
@@ -23,7 +24,7 @@ export interface BlockAvailabilityDialogResult {
 @Component({
   selector: 'app-block-availability-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule],
+  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, CmsDateInputComponent],
   template: `
     <h2 mat-dialog-title>Block This Period</h2>
     <mat-dialog-content>
@@ -53,13 +54,13 @@ export interface BlockAvailabilityDialogResult {
           <div class="field-row">
             <div class="field-group">
               <label for="block-start-date" class="field-label">Start Date <span class="required-star">*</span></label>
-              <input id="block-start-date" type="date" class="field-input" formControlName="startDate"
-                [class.field-input--error]="form.get('startDate')?.invalid && form.get('startDate')?.touched" />
+              <cms-date-input inputId="block-start-date" formControlName="startDate"
+                [invalid]="!!(form.get('startDate')?.invalid && form.get('startDate')?.touched)" />
             </div>
-            <div class="field-group" style="margin-bottom: 0;">
+            <div class="field-group field-group--no-margin">
               <label for="block-end-date" class="field-label">End Date <span class="required-star">*</span></label>
-              <input id="block-end-date" type="date" class="field-input" formControlName="endDate"
-                [class.field-input--error]="form.get('endDate')?.invalid && form.get('endDate')?.touched" />
+              <cms-date-input inputId="block-end-date" formControlName="endDate"
+                [invalid]="!!(form.get('endDate')?.invalid && form.get('endDate')?.touched)" />
             </div>
           </div>
           @if (form.hasError('endBeforeStart')) {
@@ -77,6 +78,9 @@ export interface BlockAvailabilityDialogResult {
     .block-availability-dialog__summary {
       margin: 0 0 12px;
       color: var(--mat-sys-on-surface-variant);
+    }
+    .field-group--no-margin {
+      margin-bottom: 0;
     }
   `,
 })

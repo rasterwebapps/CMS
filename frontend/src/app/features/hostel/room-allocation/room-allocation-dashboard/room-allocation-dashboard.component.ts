@@ -18,6 +18,7 @@ import { CmsFlyoutPanelComponent } from '../../../../shared/flyout-panel/flyout-
 import { ConfirmDialogComponent } from '../../../../shared/confirm-dialog/confirm-dialog.component';
 import { CmsEmptyStateComponent } from '../../../../shared/empty-state/empty-state.component';
 import { CmsCapacityMeterComponent } from '../../../../shared/capacity-meter/capacity-meter.component';
+import { CmsDateInputComponent } from '../../../../shared/date-input/date-input.component';
 import { ToastService } from '../../../../core/toast/toast.service';
 import { TourService } from '../../../../shared/tour/tour.service';
 import { CmsTourButtonComponent } from '../../../../shared/tour/tour-button.component';
@@ -26,7 +27,7 @@ import { ROOM_ALLOCATION_DASHBOARD_TOUR, ROOM_ALLOCATION_DASHBOARD_FLOW_MAP } fr
 @Component({
   selector: 'app-room-allocation-dashboard',
   standalone: true,
-  imports: [FormsModule, MatIconModule, MatButtonModule, MatProgressSpinnerModule, CmsFlyoutPanelComponent, CmsEmptyStateComponent, CmsCapacityMeterComponent, CmsTourButtonComponent],
+  imports: [FormsModule, MatIconModule, MatButtonModule, MatProgressSpinnerModule, CmsFlyoutPanelComponent, CmsEmptyStateComponent, CmsCapacityMeterComponent, CmsTourButtonComponent, CmsDateInputComponent],
   templateUrl: './room-allocation-dashboard.component.html',
   styleUrl: './room-allocation-dashboard.component.scss',
 })

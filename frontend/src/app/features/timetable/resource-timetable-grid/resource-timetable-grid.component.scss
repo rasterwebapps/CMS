@@ -4,6 +4,11 @@
   padding: 48px;
 }
 
+.toolbar-date-input {
+  width: 164px;
+  flex-shrink: 0;
+}
+
 .resource-grid-card {
   // No horizontal scroll, on any of the four Faculty/Classroom x Date/Weekday view combos --
   // every active Period is always a column (resource-timetable-grid.component.ts's `periods`),

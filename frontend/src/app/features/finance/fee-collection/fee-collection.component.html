@@ -323,9 +323,12 @@
           <div class="form-row">
             <div class="field-group">
               <label class="field-label">Payment Date <span class="field-required">*</span></label>
-              <input class="field-input" type="date" formControlName="paymentDate"
-                     [max]="todayIsoDate"
-                     [class.field-input--error]="form.get('paymentDate')?.invalid && form.get('paymentDate')?.touched" />
+              <cms-date-input
+                formControlName="paymentDate"
+                [max]="todayIsoDate"
+                [invalid]="!!(form.get('paymentDate')?.invalid && form.get('paymentDate')?.touched)"
+                ariaLabel="Payment Date"
+              />
               @if (form.get('paymentDate')?.invalid && form.get('paymentDate')?.touched) {
                 @if (form.get('paymentDate')?.errors?.['required']) {
                   <p class="field-error">Payment date is required</p>

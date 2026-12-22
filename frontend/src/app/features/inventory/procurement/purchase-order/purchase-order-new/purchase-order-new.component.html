@@ -60,8 +60,8 @@
 
             <div class="field-group">
               <label for="po-date" class="field-label">Order Date <span class="required-star">*</span></label>
-              <input id="po-date" type="date" class="field-input" formControlName="poDate"
-                [class.field-input--error]="form.get('poDate')?.invalid && form.get('poDate')?.touched" />
+              <cms-date-input inputId="po-date" formControlName="poDate"
+                [invalid]="!!(form.get('poDate')?.invalid && form.get('poDate')?.touched)"></cms-date-input>
               @if (form.get('poDate')?.invalid && form.get('poDate')?.touched) {
                 <p class="field-error">{{ getErrorMessage('poDate') }}</p>
               }
@@ -69,7 +69,7 @@
 
             <div class="field-group">
               <label for="po-expected" class="field-label">Expected Delivery</label>
-              <input id="po-expected" type="date" class="field-input" formControlName="expectedDeliveryDate" />
+              <cms-date-input inputId="po-expected" formControlName="expectedDeliveryDate"></cms-date-input>
             </div>
 
             <div class="field-group">

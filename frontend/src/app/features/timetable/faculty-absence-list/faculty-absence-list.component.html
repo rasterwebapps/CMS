@@ -52,21 +52,19 @@
         <line x1="3" y1="10" x2="21" y2="10"/>
       </svg>
       <span class="date-range-label">From</span>
-      <input
-        class="date-input"
-        type="date"
+      <cms-date-input
+        appearance="inline"
         [value]="fromDate()"
-        (change)="onFromDateChange($any($event.target).value)"
-        aria-label="From date"
+        (valueChange)="onFromDateChange($event)"
+        ariaLabel="From date"
       />
       <span class="date-sep">—</span>
       <span class="date-range-label">To</span>
-      <input
-        class="date-input"
-        type="date"
+      <cms-date-input
+        appearance="inline"
         [value]="toDate()"
-        (change)="onToDateChange($any($event.target).value)"
-        aria-label="To date"
+        (valueChange)="onToDateChange($event)"
+        ariaLabel="To date"
       />
     </div>
 

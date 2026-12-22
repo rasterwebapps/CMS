@@ -16,6 +16,7 @@ import { InventoryBin } from '../../rack/inventory-rack.model';
 import { ToastService } from '../../../../core/toast/toast.service';
 import { scrollToFirstInvalid } from '../../../../shared/utils/scroll-to-invalid';
 import { cmsFieldError } from '../../../../shared/validators/cms-validators';
+import { CmsDateInputComponent } from '../../../../shared/date-input/date-input.component';
 
 @Component({
   selector: 'app-stock-movement-form',
@@ -25,6 +26,7 @@ import { cmsFieldError } from '../../../../shared/validators/cms-validators';
     ReactiveFormsModule,
     MatButtonModule,
     MatProgressSpinnerModule,
+    CmsDateInputComponent,
   ],
   templateUrl: './stock-movement-form.component.html',
   styleUrl: './stock-movement-form.component.scss',

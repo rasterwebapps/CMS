@@ -96,7 +96,8 @@ elif [ "$MODE" = "backend" ]; then
   print_step "Syncing backend files to server..."
   rsync_to_server "$LOCAL_DIR/backend/" "$REMOTE_DIR/backend/" \
     --exclude='build' \
-    --exclude='.gradle'
+    --exclude='.gradle' \
+    --exclude='local-dev.p12'
 
   print_step "Syncing Keycloak themes..."
   rsync_to_server "$LOCAL_DIR/infrastructure/keycloak/themes/" "$REMOTE_DIR/infrastructure/keycloak/themes/"

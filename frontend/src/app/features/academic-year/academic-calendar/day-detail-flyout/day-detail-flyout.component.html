@@ -68,17 +68,13 @@
           <div class="form-row">
             <div class="form-field">
               <label class="form-field-label">Start Date <span class="required-star">*</span></label>
-              <mat-form-field appearance="outline" class="full-width">
-                <input matInput type="date" formControlName="startDate"
-                  [min]="academicYear().startDate" [max]="academicYear().endDate" />
-              </mat-form-field>
+              <cms-date-input formControlName="startDate"
+                [min]="academicYear().startDate" [max]="academicYear().endDate" />
             </div>
             <div class="form-field">
               <label class="form-field-label">End Date <span class="required-star">*</span></label>
-              <mat-form-field appearance="outline" class="full-width">
-                <input matInput type="date" formControlName="endDate"
-                  [min]="academicYear().startDate" [max]="academicYear().endDate" />
-              </mat-form-field>
+              <cms-date-input formControlName="endDate"
+                [min]="academicYear().startDate" [max]="academicYear().endDate" />
             </div>
           </div>
 
@@ -232,10 +228,8 @@
 
                     <div class="form-field">
                       <label class="form-field-label">Ends</label>
-                      <mat-form-field appearance="outline" class="full-width">
-                        <input matInput type="date" placeholder="Never" [ngModel]="eventRepeatEndDate()"
-                          [ngModelOptions]="{standalone: true}" (ngModelChange)="eventRepeatEndDate.set($event)" />
-                      </mat-form-field>
+                      <cms-date-input [ngModel]="eventRepeatEndDate()"
+                        [ngModelOptions]="{standalone: true}" (ngModelChange)="eventRepeatEndDate.set($event)" />
                       <p class="field-hint">Leave blank to repeat forever.</p>
                     </div>
                   </div>
@@ -361,15 +355,11 @@
                 <div class="form-row">
                   <div class="form-field">
                     <label class="form-field-label">Starts on</label>
-                    <mat-form-field appearance="outline" class="full-width">
-                      <input matInput type="date" [ngModel]="repeatStartDate()" (ngModelChange)="repeatStartDate.set($event)" />
-                    </mat-form-field>
+                    <cms-date-input [ngModel]="repeatStartDate()" (ngModelChange)="repeatStartDate.set($event)" />
                   </div>
                   <div class="form-field">
                     <label class="form-field-label">Ends on <span class="required-star">*</span></label>
-                    <mat-form-field appearance="outline" class="full-width">
-                      <input matInput type="date" [ngModel]="repeatEndDate()" (ngModelChange)="repeatEndDate.set($event)" />
-                    </mat-form-field>
+                    <cms-date-input [ngModel]="repeatEndDate()" (ngModelChange)="repeatEndDate.set($event)" />
                   </div>
                 </div>
               </div>

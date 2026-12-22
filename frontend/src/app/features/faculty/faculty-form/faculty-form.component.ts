@@ -37,6 +37,7 @@ import { FACULTY_FORM_TOUR, FACULTY_FORM_FLOW_MAP } from '../../../shared/tour/t
 import { scrollToFirstInvalid } from '../../../shared/utils/scroll-to-invalid';
 import { CmsCountryStateDistrictSelectorComponent } from '../../../shared/country-state-district-selector/country-state-district-selector.component';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 @Component({
   selector: 'app-faculty-form',
@@ -52,6 +53,7 @@ import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-d
     CmsTipsCardComponent,
     CmsCountryStateDistrictSelectorComponent,
     MatDialogModule,
+    CmsDateInputComponent,
   ],
   templateUrl: './faculty-form.component.html',
   styleUrl: './faculty-form.component.scss',

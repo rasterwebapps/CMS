@@ -171,6 +171,7 @@ public final class StudentSpecification {
                 cb.like(cb.lower(root.get("firstName")), pattern),
                 cb.like(cb.lower(root.get("lastName")), pattern),
                 cb.like(cb.lower(root.get("admissionNumber")), pattern),
+                cb.like(cb.lower(root.get("universityRegistrationNumber")), pattern),
                 cb.like(cb.lower(root.get("rollNumber")), pattern),
                 cb.like(cb.lower(root.get("phone")), pattern),
                 cb.like(cb.lower(root.get("email")), pattern)
