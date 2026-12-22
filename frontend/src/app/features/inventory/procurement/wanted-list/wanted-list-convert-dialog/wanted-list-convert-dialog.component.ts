@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { WantedListItem } from '../wanted-list.model';
+import { CmsDateInputComponent } from '../../../../../shared/date-input/date-input.component';
 
 export interface WantedListConvertDialogData {
   items: WantedListItem[];
@@ -29,7 +30,7 @@ interface ConvertLine {
 @Component({
   selector: 'app-wanted-list-convert-dialog',
   standalone: true,
-  imports: [FormsModule, MatDialogModule, MatButtonModule],
+  imports: [FormsModule, MatDialogModule, MatButtonModule, CmsDateInputComponent],
   template: `
     <h2 mat-dialog-title>Convert to Purchase Requisition</h2>
     <mat-dialog-content class="wl-convert-content">
@@ -58,7 +59,7 @@ interface ConvertLine {
 
       <div class="field-group">
         <label class="field-label">Requisition Date (optional)</label>
-        <input type="date" class="field-input" [(ngModel)]="requisitionDate" aria-label="Requisition date" />
+        <cms-date-input [(ngModel)]="requisitionDate" ariaLabel="Requisition date"></cms-date-input>
       </div>
       <div class="field-group">
         <label class="field-label">Notes (optional)</label>

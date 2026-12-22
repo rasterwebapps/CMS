@@ -93,7 +93,7 @@
 
               <div class="field-group">
                 <label for="ld-date" class="field-label">Assigned Date <span class="field-required">*</span></label>
-                <input id="ld-date" class="field-input" type="date" formControlName="assignedDate" [class.field-input--error]="assignmentForm.get('assignedDate')?.invalid && assignmentForm.get('assignedDate')?.touched" />
+                <cms-date-input inputId="ld-date" formControlName="assignedDate" [invalid]="!!(assignmentForm.get('assignedDate')?.invalid && assignmentForm.get('assignedDate')?.touched)" />
                 @if (assignmentForm.get('assignedDate')?.hasError('required') && assignmentForm.get('assignedDate')?.touched) {
                   <p class="field-error">Date is required</p>
                 }

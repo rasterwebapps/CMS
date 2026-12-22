@@ -68,8 +68,8 @@
 
               <div class="field-group">
                 <label for="ms-due" class="field-label">Next Due Date <span class="required-star">*</span></label>
-                <input id="ms-due" type="date" class="field-input" formControlName="nextDueDate"
-                  [class.field-input--error]="form.get('nextDueDate')?.invalid && form.get('nextDueDate')?.touched" />
+                <cms-date-input inputId="ms-due" formControlName="nextDueDate"
+                  [invalid]="!!(form.get('nextDueDate')?.invalid && form.get('nextDueDate')?.touched)"></cms-date-input>
                 @if (form.get('nextDueDate')?.invalid && form.get('nextDueDate')?.touched) {
                   <p class="field-error">{{ getErrorMessage('nextDueDate') }}</p>
                 }

@@ -17,6 +17,7 @@ import {
 import { ClinicalShiftGroupService } from '../../clinical-shift-group/clinical-shift-group.service';
 import { EscortRotationDialogComponent, EscortRotationDialogData } from '../escort-rotation-dialog/escort-rotation-dialog.component';
 import { ToastService } from '../../../core/toast/toast.service';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 export interface ClinicalShiftGroupDialogData {
   offering: CourseOffering;
@@ -33,7 +34,7 @@ const DAYS: DayOfWeek[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY
 @Component({
   selector: 'app-clinical-shift-group-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, MatDialogModule, MatIconModule, MatProgressSpinnerModule, MatTooltipModule],
+  imports: [ReactiveFormsModule, MatDialogModule, MatIconModule, MatProgressSpinnerModule, MatTooltipModule, CmsDateInputComponent],
   templateUrl: './clinical-shift-group-dialog.component.html',
   styleUrl: './clinical-shift-group-dialog.component.scss',
 })

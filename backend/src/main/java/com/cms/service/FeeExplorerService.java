@@ -591,6 +591,36 @@ public class FeeExplorerService {
         return new SemesterAmountsResult(perSemester, totalPaid, totalPenalty);
     }
 
+    /**
+     * Exact unpaid principal & unpaid penalty from the StudentFeeAllocation / SemesterFee ledger,
+     * reusing the same cascade + enquiry-credit math as Fee Explorer (batch-safe, zero N+1).
+     */
+    public record StudentFeeLedgerDues(BigDecimal unpaidPrincipal, BigDecimal unpaidPenalty) {
+        public static final StudentFeeLedgerDues ZERO = new StudentFeeLedgerDues(BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    public Map<Long, StudentFeeLedgerDues> calculateStudentFeeLedgerDues(List<Student> students) {
+        if (students == null || students.isEmpty()) {
+            return Map.of();
+        }
+        BatchFeeData batch = loadBatchFeeData(students);
+        Map<Long, StudentFeeLedgerDues> result = new HashMap<>();
+        for (Student student : students) {
+            StudentFeeAllocation allocation = batch.allocationByStudentId.get(student.getId());
+            if (allocation == null) {
+                result.put(student.getId(), StudentFeeLedgerDues.ZERO);
+                continue;
+            }
+            List<SemesterFee> semFees = batch.semesterFeesByAllocationId.getOrDefault(allocation.getId(), List.of());
+            SemesterAmountsResult amounts = computeSemesterAmounts(student, semFees, batch);
+            BigDecimal unpaidPrincipal = amounts.perSemester.stream()
+                .map(s -> s.pending)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            result.put(student.getId(), new StudentFeeLedgerDues(unpaidPrincipal, amounts.totalPenalty));
+        }
+        return result;
+    }
+
     private List<Student> findStudents(String query) {
         if (query == null || query.isBlank()) {
             return studentRepository.findAll();

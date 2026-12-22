@@ -119,7 +119,7 @@
                       }
                     </select>
                   } @else if (attr.dataType === 'DATE') {
-                    <input type="date" class="field-input" formControlName="value" />
+                    <cms-date-input formControlName="value"></cms-date-input>
                   } @else if (attr.dataType === 'NUMBER') {
                     <input type="number" class="field-input" formControlName="value" placeholder="— parent's value —" />
                   } @else {

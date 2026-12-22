@@ -12,6 +12,7 @@ import { Supplier } from '../../../procurement/supplier/supplier.model';
 import { ToastService } from '../../../../../core/toast/toast.service';
 import { scrollToFirstInvalid } from '../../../../../shared/utils/scroll-to-invalid';
 import { cmsFieldError } from '../../../../../shared/validators/cms-validators';
+import { CmsDateInputComponent } from '../../../../../shared/date-input/date-input.component';
 
 @Component({
   selector: 'app-service-contract-form',
@@ -21,6 +22,7 @@ import { cmsFieldError } from '../../../../../shared/validators/cms-validators';
     ReactiveFormsModule,
     MatButtonModule,
     MatProgressSpinnerModule,
+    CmsDateInputComponent,
   ],
   templateUrl: './service-contract-form.component.html',
   styleUrl: './service-contract-form.component.scss',

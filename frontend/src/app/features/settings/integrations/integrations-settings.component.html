@@ -196,9 +196,9 @@
               <!-- Date of Integration -->
               <div class="field-wrap">
                 <label class="field-label" for="ob-int-date">Date of Integration</label>
-                <input id="ob-int-date" type="date" class="field-input"
+                <cms-date-input inputId="ob-int-date"
                   [value]="fieldValue('onebook.integration_date')"
-                  (input)="setFieldValue('onebook.integration_date', $any($event.target).value)" />
+                  (valueChange)="setFieldValue('onebook.integration_date', $event)" />
                 <p class="field-hint">Date OneCMS was integrated with OneBook. Informational only.</p>
               </div>
 

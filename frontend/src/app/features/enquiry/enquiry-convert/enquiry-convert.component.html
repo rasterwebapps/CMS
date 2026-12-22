@@ -344,16 +344,16 @@
                 <div class="field-row">
                   <div class="field-group">
                     <label for="conv-adm-date" class="field-label">Admission Date <span class="field-required">*</span></label>
-                    <input id="conv-adm-date" class="field-input" type="date" formControlName="admissionDate"
-                           [class.field-input--error]="form.get('admissionDate')?.invalid && form.get('admissionDate')?.touched" />
+                    <cms-date-input inputId="conv-adm-date" formControlName="admissionDate"
+                           [invalid]="!!(form.get('admissionDate')?.invalid && form.get('admissionDate')?.touched)" />
                     @if (form.get('admissionDate')?.invalid && form.get('admissionDate')?.touched) {
                       <p class="field-error">Admission date is required</p>
                     }
                   </div>
                   <div class="field-group">
                     <label for="conv-app-date" class="field-label">Application Date <span class="field-required">*</span></label>
-                    <input id="conv-app-date" class="field-input" type="date" formControlName="applicationDate"
-                           [class.field-input--error]="form.get('applicationDate')?.invalid && form.get('applicationDate')?.touched" />
+                    <cms-date-input inputId="conv-app-date" formControlName="applicationDate"
+                           [invalid]="!!(form.get('applicationDate')?.invalid && form.get('applicationDate')?.touched)" />
                     @if (form.get('applicationDate')?.invalid && form.get('applicationDate')?.touched) {
                       <p class="field-error">Application date is required</p>
                     }
@@ -409,8 +409,8 @@
                 <div class="field-row">
                   <div class="field-group">
                     <label for="conv-dob" class="field-label">Date of Birth <span class="field-required">*</span></label>
-                    <input id="conv-dob" class="field-input" type="date" formControlName="dateOfBirth"
-                           [class.field-input--error]="form.get('dateOfBirth')?.invalid && form.get('dateOfBirth')?.touched" />
+                    <cms-date-input inputId="conv-dob" formControlName="dateOfBirth"
+                           [invalid]="!!(form.get('dateOfBirth')?.invalid && form.get('dateOfBirth')?.touched)" />
                     @if (form.get('dateOfBirth')?.invalid && form.get('dateOfBirth')?.touched) {
                       <p class="field-error">Date of birth is required</p>
                     }
@@ -727,8 +727,8 @@
                   </div>
                   <div class="field-group">
                     <label for="conv-decl-date" class="field-label">Declaration Date <span class="field-required">*</span></label>
-                    <input id="conv-decl-date" class="field-input" type="date" formControlName="declarationDate"
-                           [class.field-input--error]="form.get('declarationDate')?.invalid && form.get('declarationDate')?.touched" />
+                    <cms-date-input inputId="conv-decl-date" formControlName="declarationDate"
+                           [invalid]="!!(form.get('declarationDate')?.invalid && form.get('declarationDate')?.touched)" />
                     @if (form.get('declarationDate')?.invalid && form.get('declarationDate')?.touched) {
                       <p class="field-error">Declaration date is required</p>
                     }

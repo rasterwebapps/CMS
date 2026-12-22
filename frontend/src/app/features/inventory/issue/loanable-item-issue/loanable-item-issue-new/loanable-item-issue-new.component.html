@@ -71,14 +71,14 @@
 
             <div class="field-group">
               <label for="li-issue-date" class="field-label">Issue Date <span class="required-star">*</span></label>
-              <input id="li-issue-date" type="date" class="field-input" formControlName="issueDate"
-                [class.field-input--error]="form.get('issueDate')?.invalid && form.get('issueDate')?.touched" />
+              <cms-date-input inputId="li-issue-date" formControlName="issueDate"
+                [invalid]="!!(form.get('issueDate')?.invalid && form.get('issueDate')?.touched)"></cms-date-input>
             </div>
 
             <div class="field-group">
               <label for="li-expected" class="field-label">Expected Return Date <span class="required-star">*</span></label>
-              <input id="li-expected" type="date" class="field-input" formControlName="expectedReturnDate"
-                [class.field-input--error]="form.get('expectedReturnDate')?.invalid && form.get('expectedReturnDate')?.touched" />
+              <cms-date-input inputId="li-expected" formControlName="expectedReturnDate"
+                [invalid]="!!(form.get('expectedReturnDate')?.invalid && form.get('expectedReturnDate')?.touched)"></cms-date-input>
               @if (form.get('expectedReturnDate')?.invalid && form.get('expectedReturnDate')?.touched) {
                 <p class="field-error">{{ getErrorMessage('expectedReturnDate') }}</p>
               }

@@ -12,11 +12,12 @@ import {
   MONTH_RANGE_OPTIONS,
 } from '../library.model';
 import { ToastService } from '../../../core/toast/toast.service';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 @Component({
   selector: 'app-library-periodical-form',
   standalone: true,
-  imports: [RouterLink, ReactiveFormsModule],
+  imports: [RouterLink, ReactiveFormsModule, CmsDateInputComponent],
   templateUrl: './library-periodical-form.component.html',
   styleUrl:    './library-periodical-form.component.scss',
 })

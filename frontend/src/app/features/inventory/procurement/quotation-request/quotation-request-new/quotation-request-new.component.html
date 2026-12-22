@@ -46,8 +46,8 @@
 
             <div class="field-group">
               <label for="qr-date" class="field-label">Date <span class="required-star">*</span></label>
-              <input id="qr-date" type="date" class="field-input" formControlName="requestDate"
-                [class.field-input--error]="form.get('requestDate')?.invalid && form.get('requestDate')?.touched" />
+              <cms-date-input inputId="qr-date" formControlName="requestDate"
+                [invalid]="!!(form.get('requestDate')?.invalid && form.get('requestDate')?.touched)"></cms-date-input>
               @if (form.get('requestDate')?.invalid && form.get('requestDate')?.touched) {
                 <p class="field-error">{{ getErrorMessage('requestDate') }}</p>
               }

@@ -39,6 +39,7 @@ import { ToastService } from '../../../core/toast/toast.service';
 import { CmsPreviewCardComponent } from '../../../shared/preview-card/preview-card.component';
 import { CmsTipsCardComponent, CmsTip } from '../../../shared/tips-card/tips-card.component';
 import { CmsCountryStateDistrictSelectorComponent } from '../../../shared/country-state-district-selector/country-state-district-selector.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { scrollToFirstInvalid } from '../../../shared/utils/scroll-to-invalid';
 
 interface Program {
@@ -60,6 +61,7 @@ interface Program {
     CmsPreviewCardComponent,
     CmsTipsCardComponent,
     CmsCountryStateDistrictSelectorComponent,
+    CmsDateInputComponent,
   ],
   templateUrl: './student-form.component.html',
   styleUrl: './student-form.component.scss',
@@ -90,7 +92,7 @@ export class StudentFormComponent implements OnInit {
   protected readonly communities = signal<Community[]>([]);
   protected readonly bloodGroups = signal<BloodGroup[]>([]);
 
-  protected readonly statusOptions = ['ACTIVE', 'INACTIVE', 'GRADUATED', 'DROPPED'];
+  protected readonly statusOptions = ['ACTIVE', 'INACTIVE', 'ON_LEAVE', 'SUSPENDED', 'GRADUATED', 'WITHDRAWN', 'EXPELLED'];
   protected readonly genderOptions = ['MALE', 'FEMALE', 'OTHER'];
   protected readonly enquiryAdmissionCategoryOptions = ENQUIRY_ADMISSION_CATEGORY_OPTIONS;
   protected readonly finalAdmissionCategoryOptions = FINAL_ADMISSION_CATEGORY_OPTIONS;

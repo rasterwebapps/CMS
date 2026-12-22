@@ -10,6 +10,7 @@ import { InventoryLocation } from '../../location/inventory-location.model';
 import { ToastService } from '../../../../core/toast/toast.service';
 import { scrollToFirstInvalid } from '../../../../shared/utils/scroll-to-invalid';
 import { cmsFieldError } from '../../../../shared/validators/cms-validators';
+import { CmsDateInputComponent } from '../../../../shared/date-input/date-input.component';
 
 @Component({
   selector: 'app-cycle-count-new',
@@ -19,6 +20,7 @@ import { cmsFieldError } from '../../../../shared/validators/cms-validators';
     ReactiveFormsModule,
     MatButtonModule,
     MatProgressSpinnerModule,
+    CmsDateInputComponent,
   ],
   templateUrl: './cycle-count-new.component.html',
   styleUrl: './cycle-count-new.component.scss',

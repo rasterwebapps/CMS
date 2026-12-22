@@ -11,12 +11,13 @@ import { FacultyService } from '../../faculty/faculty.service';
 import { Faculty } from '../../faculty/faculty.model';
 import { TourService } from '../../../shared/tour/tour.service';
 import { CmsTourButtonComponent } from '../../../shared/tour/tour-button.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { LIBRARY_ISSUE_FORM_TOUR, LIBRARY_ISSUE_FORM_FLOW_MAP } from '../../../shared/tour/tours/library-circulation.tours';
 
 @Component({
   selector: 'app-library-issue-form',
   standalone: true,
-  imports: [RouterLink, ReactiveFormsModule, CmsTourButtonComponent],
+  imports: [RouterLink, ReactiveFormsModule, CmsTourButtonComponent, CmsDateInputComponent],
   templateUrl: './library-issue-form.component.html',
   styleUrl: './library-issue-form.component.scss',
 })

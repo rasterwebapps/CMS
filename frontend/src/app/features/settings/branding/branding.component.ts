@@ -29,19 +29,34 @@ export class BrandingComponent implements OnInit {
   protected readonly logoId = signal<number | null>(null);
 
   protected readonly fields: BrandingField[] = [
-    { key: 'college.name',                label: 'College Name',        value: '', id: null },
-    { key: 'college.trust_name',          label: 'Trust Name',          value: '', id: null },
-    { key: 'college.registration_number', label: 'Registration Number', value: '', id: null },
-    { key: 'college.address',             label: 'Address',             value: '', id: null },
-    { key: 'college.phone',               label: 'Phone',               value: '', id: null },
-    { key: 'college.email',               label: 'Email',               value: '', id: null },
+    { key: 'college.name',                  label: 'College Name',           value: '', id: null },
+    { key: 'college.short_code',            label: 'College Short Code',     value: '', id: null },
+    { key: 'college.trust_name',            label: 'Trust Name',             value: '', id: null },
+    { key: 'college.registration_number',   label: 'Registration Number',    value: '', id: null },
+    { key: 'college.govt_approval',         label: 'Government Approval',    value: '', id: null },
+    { key: 'college.affiliating_university',label: 'Affiliating University', value: '', id: null },
+    { key: 'college.recognition_details',   label: 'Statutory Recognitions', value: '', id: null },
+    { key: 'college.address',               label: 'Address',                value: '', id: null },
+    { key: 'college.phone',                 label: 'Phone',                  value: '', id: null },
+    { key: 'college.email',                 label: 'Email',                  value: '', id: null },
+    { key: 'college.website',               label: 'Website',                value: '', id: null },
   ];
+
+  protected readonly certPrintFields: BrandingField[] = [
+    { key: 'college.certificate_letterhead_mode',        label: 'Certificate Letterhead Mode',    value: 'FULL_LETTERHEAD', id: null },
+    { key: 'college.certificate_preprinted_top_margin_mm', label: 'Pre-Printed Top Margin (mm)', value: '45', id: null },
+  ];
+
+  protected isSvgLogo(): boolean {
+    const p = this.logoPreview();
+    return !!p && p.toLowerCase().includes('image/svg');
+  }
 
   ngOnInit(): void {
     this.settingsService.getAll().subscribe({
       next: (configs) => {
         const byKey = new Map<string, SystemConfiguration>(configs.map(c => [c.configKey, c]));
-        for (const field of this.fields) {
+        for (const field of [...this.fields, ...this.certPrintFields]) {
           const cfg = byKey.get(field.key);
           if (cfg) { field.value = cfg.configValue; field.id = cfg.id; }
         }
@@ -73,7 +88,8 @@ export class BrandingComponent implements OnInit {
 
   save(): void {
     this.saving.set(true);
-    const ops = this.fields.map(f =>
+    const allFields = [...this.fields, ...this.certPrintFields];
+    const ops = allFields.map(f =>
       f.id !== null
         ? this.settingsService.update(f.id, this.buildRequest(f.key, f.value, 'BRANDING'))
         : this.settingsService.create(this.buildRequest(f.key, f.value, 'BRANDING'))
@@ -95,7 +111,7 @@ export class BrandingComponent implements OnInit {
         // Update local ids so subsequent saves use update, not create
         const created = results.filter(r => r.id);
         for (const cfg of created) {
-          const field = this.fields.find(f => f.key === cfg.configKey);
+          const field = [...this.fields, ...this.certPrintFields].find(f => f.key === cfg.configKey);
           if (field && field.id === null) field.id = cfg.id;
           if (cfg.configKey === 'college.logo_data' && !this.logoId()) this.logoId.set(cfg.id);
         }

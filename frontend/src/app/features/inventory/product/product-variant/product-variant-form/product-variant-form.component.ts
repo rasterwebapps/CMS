@@ -15,6 +15,7 @@ import { scrollToFirstInvalid } from '../../../../../shared/utils/scroll-to-inva
 import { cmsFieldError } from '../../../../../shared/validators/cms-validators';
 import { environment } from '../../../../../../environments';
 import { uniqueFieldValidator } from '../../../../../shared/validators/unique-field.validator';
+import { CmsDateInputComponent } from '../../../../../shared/date-input/date-input.component';
 
 /**
  * "Inheriting typed attributes, tracking mode, pricing ... from the phases above" is
@@ -25,7 +26,7 @@ import { uniqueFieldValidator } from '../../../../../shared/validators/unique-fi
 @Component({
   selector: 'app-product-variant-form',
   standalone: true,
-  imports: [RouterLink, ReactiveFormsModule, MatButtonModule, MatProgressSpinnerModule],
+  imports: [RouterLink, ReactiveFormsModule, MatButtonModule, MatProgressSpinnerModule, CmsDateInputComponent],
   templateUrl: './product-variant-form.component.html',
   styleUrl: './product-variant-form.component.scss',
 })

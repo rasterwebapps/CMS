@@ -10,6 +10,7 @@ import { InventoryLocation } from '../../location/inventory-location.model';
 import { AssetService } from '../../asset/asset.service';
 import { Asset } from '../../asset/asset.model';
 import { CmsProductPickerComponent } from '../../../../shared/product-picker/product-picker.component';
+import { CmsDateInputComponent } from '../../../../shared/date-input/date-input.component';
 import { ToastService } from '../../../../core/toast/toast.service';
 import { scrollToFirstInvalid } from '../../../../shared/utils/scroll-to-invalid';
 import { cmsFieldError } from '../../../../shared/validators/cms-validators';
@@ -23,6 +24,7 @@ import { cmsFieldError } from '../../../../shared/validators/cms-validators';
     MatButtonModule,
     MatProgressSpinnerModule,
     CmsProductPickerComponent,
+    CmsDateInputComponent,
   ],
   templateUrl: './gate-pass-new.component.html',
   styleUrl: './gate-pass-new.component.scss',

@@ -187,8 +187,8 @@
             <div class="csg-generate">
               <span class="csg-section-label">Generate attendance-capable occurrences for a date</span>
               <div class="csg-generate__row">
-                <input type="date" class="field-input" [value]="generateDate()[group.id] ?? ''"
-                  (input)="setGenerateDate(group.id, $any($event.target).value)" />
+                <cms-date-input [value]="generateDate()[group.id] ?? ''"
+                  (valueChange)="setGenerateDate(group.id, $event)" />
                 <button class="btn-secondary" type="button" (click)="generateForDate(group)"
                   [disabled]="generating() === group.id">
                   @if (generating() === group.id) {
@@ -223,11 +223,11 @@
         </div>
         <div class="field-group">
           <label for="csg-eff-start" class="field-label">Effective From (optional)</label>
-          <input id="csg-eff-start" type="date" class="field-input" formControlName="effectiveStartDate" />
+          <cms-date-input inputId="csg-eff-start" formControlName="effectiveStartDate" />
         </div>
         <div class="field-group">
           <label for="csg-eff-end" class="field-label">Effective To (optional)</label>
-          <input id="csg-eff-end" type="date" class="field-input" formControlName="effectiveEndDate" />
+          <cms-date-input inputId="csg-eff-end" formControlName="effectiveEndDate" />
         </div>
         <p class="field-hint">
           Leave both blank for a shift that recurs every week of the whole term. Set both to bound it

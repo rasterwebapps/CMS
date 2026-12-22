@@ -28,6 +28,7 @@ import { SubjectService } from '../../../subject/subject.service';
 import { Subject as SubjectModel } from '../../../subject/subject.model';
 import { TourService } from '../../../../shared/tour/tour.service';
 import { CmsTourButtonComponent } from '../../../../shared/tour/tour-button.component';
+import { CmsDateInputComponent } from '../../../../shared/date-input/date-input.component';
 import { SPECIAL_CLASS_APPROVALS_TOUR, SPECIAL_CLASS_APPROVALS_FLOW_MAP } from '../../../../shared/tour/tours/special-class.tours';
 
 function todayIso(): string {
@@ -50,7 +51,7 @@ function todayIso(): string {
   imports: [
     FormsModule, DatePipe, MatTableModule, MatSortModule, MatPaginatorModule, MatProgressSpinnerModule, MatDialogModule,
     CmsEmptyStateComponent, CmsRowActionButtonComponent, CmsFlyoutPanelComponent, CmsStatusBadgeComponent,
-    CmsInfiniteSelectComponent, CmsTourButtonComponent,
+    CmsInfiniteSelectComponent, CmsTourButtonComponent, CmsDateInputComponent,
   ],
   templateUrl: './approval-queue-list.component.html',
   styleUrl: './approval-queue-list.component.scss',

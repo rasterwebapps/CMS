@@ -35,8 +35,8 @@
     @if (viewMode() === 'week') {
       <label class="week-picker">
         <span class="week-picker__label">Week of</span>
-        <input type="date" class="field-input" [(ngModel)]="weekStart" (ngModelChange)="onWeekStartChange()"
-          [min]="weekMin()" [max]="weekMax()" aria-label="Week start date" />
+        <cms-date-input size="compact" [(ngModel)]="weekStart" (ngModelChange)="onWeekStartChange()"
+          [min]="weekMin()" [max]="weekMax()" ariaLabel="Week start date" />
       </label>
     }
     @if (viewMode() === 'dateWise') {
@@ -45,8 +45,8 @@
     @if (viewMode() === 'day') {
       <label class="week-picker">
         <span class="week-picker__label">Date</span>
-        <input type="date" class="field-input" [ngModel]="dayDate()" (ngModelChange)="onDayDateChange($event)"
-          [min]="weekMin()" [max]="weekMax()" aria-label="Day date" />
+        <cms-date-input size="compact" [ngModel]="dayDate()" (ngModelChange)="onDayDateChange($event)"
+          [min]="weekMin()" [max]="weekMax()" ariaLabel="Day date" />
       </label>
     }
   </div>

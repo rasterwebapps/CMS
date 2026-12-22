@@ -9,6 +9,7 @@ import { PeriodService } from '../../period/period.service';
 import { Period } from '../../period/period.model';
 import { RescheduleService } from './reschedule.service';
 import { VenueCandidate } from '../room-relocation/room-relocation.model';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 export interface RescheduleModalData {
   occurrence: ClassScheduleOccurrence;
@@ -26,7 +27,7 @@ export interface RescheduleModalData {
 @Component({
   selector: 'app-reschedule-modal',
   standalone: true,
-  imports: [FormsModule, MatDialogModule, MatProgressSpinnerModule],
+  imports: [FormsModule, MatDialogModule, MatProgressSpinnerModule, CmsDateInputComponent],
   templateUrl: './reschedule-modal.component.html',
   styleUrl: './reschedule-modal.component.scss',
 })

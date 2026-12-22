@@ -66,6 +66,10 @@ public class CourseService {
         );
         course.setRollNumberCode(trim(request.rollNumberCode()));
         course.setIsActive(request.isActive() != null ? request.isActive() : true);
+        course.setCertificateFullName(trim(request.certificateFullName()));
+        course.setCertificateShortName(trim(request.certificateShortName()));
+        course.setCertificateCode(trim(request.certificateCode()));
+        course.setCertificateDurationYears(request.certificateDurationYears());
         Course saved = courseRepository.save(course);
         return toResponse(saved);
     }
@@ -146,6 +150,10 @@ public class CourseService {
             course.setIsActive(request.isActive());
         }
         course.setProgram(program);
+        course.setCertificateFullName(trim(request.certificateFullName()));
+        course.setCertificateShortName(trim(request.certificateShortName()));
+        course.setCertificateCode(trim(request.certificateCode()));
+        course.setCertificateDurationYears(request.certificateDurationYears());
 
         Course updated = courseRepository.save(course);
         return toResponse(updated);
@@ -225,7 +233,11 @@ public class CourseService {
             course.getIsActive(),
             programResponse,
             course.getCreatedAt(),
-            course.getUpdatedAt()
+            course.getUpdatedAt(),
+            course.getCertificateFullName(),
+            course.getCertificateShortName(),
+            course.getCertificateCode(),
+            course.getCertificateDurationYears()
         );
     }
 

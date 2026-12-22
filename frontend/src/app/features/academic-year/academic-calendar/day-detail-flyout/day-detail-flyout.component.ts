@@ -12,6 +12,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { CmsFlyoutPanelComponent } from '../../../../shared/flyout-panel/flyout-panel.component';
+import { CmsDateInputComponent } from '../../../../shared/date-input/date-input.component';
 import { ToastService } from '../../../../core/toast/toast.service';
 import { scrollToFirstInvalid } from '../../../../shared/utils/scroll-to-invalid';
 import { AcademicYearService } from '../../academic-year.service';
@@ -86,6 +87,7 @@ const MULTI_ROW_CONFIRM_THRESHOLD = 15;
     MatTooltipModule,
     MatMenuModule,
     CmsFlyoutPanelComponent,
+    CmsDateInputComponent,
     FlyoutMiniCalendarComponent,
     MatDialogModule,
   ],

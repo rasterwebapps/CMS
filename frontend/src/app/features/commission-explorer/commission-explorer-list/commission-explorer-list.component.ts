@@ -28,6 +28,7 @@ import { ColumnPickerState, CmsColumnPickerComponent } from '../../../shared/col
 
 import { ColumnResizeDirective, CmsWrapTextToggleComponent } from '../../../shared/column-resize';
 import { CmsInfiniteSelectComponent } from '../../../shared/infinite-select/infinite-select.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { InfiniteSelectValue } from '../../../shared/infinite-select/infinite-select.model';
 import { staticOptionsFetchPage } from '../../../shared/infinite-select/infinite-select.utils';
 import { CommissionExplorerService } from '../commission-explorer.service';
@@ -60,7 +61,7 @@ const SORT_FIELD_MAP: Record<string, string> = {
     ExportButtonComponent, CmsColumnPickerComponent, ColumnResizeDirective, CmsWrapTextToggleComponent,
     MatTableModule, MatPaginatorModule, MatSortModule,
     MatTooltipModule, MatProgressSpinnerModule,
-    CmsTourButtonComponent, CmsInfiniteSelectComponent,
+    CmsTourButtonComponent, CmsInfiniteSelectComponent, CmsDateInputComponent,
   ],
   templateUrl: './commission-explorer-list.component.html',
   styleUrl:    './commission-explorer-list.component.scss',

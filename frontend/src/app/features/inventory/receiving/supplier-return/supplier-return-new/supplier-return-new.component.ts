@@ -10,6 +10,7 @@ import { GoodsReceipt } from '../../goods-receipt/goods-receipt.model';
 import { ToastService } from '../../../../../core/toast/toast.service';
 import { scrollToFirstInvalid } from '../../../../../shared/utils/scroll-to-invalid';
 import { cmsFieldError } from '../../../../../shared/validators/cms-validators';
+import { CmsDateInputComponent } from '../../../../../shared/date-input/date-input.component';
 
 @Component({
   selector: 'app-supplier-return-new',
@@ -19,6 +20,7 @@ import { cmsFieldError } from '../../../../../shared/validators/cms-validators';
     ReactiveFormsModule,
     MatButtonModule,
     MatProgressSpinnerModule,
+    CmsDateInputComponent,
   ],
   templateUrl: './supplier-return-new.component.html',
   styleUrl: './supplier-return-new.component.scss',

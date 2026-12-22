@@ -1,0 +1,728 @@
+<div class="mlp-page cert-page">
+  <!-- Header -->
+  <div class="cert-hdr">
+    <div class="cert-hdr-left">
+      <h1 class="cert-title">Student <em>Certificates</em></h1>
+      <p class="cert-subtitle">Transfer Certificates (TC) &amp; Course Completion Certificates (CCC) register and issuance</p>
+    </div>
+    <div class="mlp-hdr-actions">
+      @if (canExport() && activeTab() === 'register') {
+        <button type="button" class="cert-btn cert-btn--secondary" [disabled]="exporting()" (click)="exportRegister('excel')">
+          <mat-icon>table_view</mat-icon> Export Excel
+        </button>
+        <button type="button" class="cert-btn cert-btn--secondary" [disabled]="exporting()" (click)="exportRegister('pdf')">
+          <mat-icon>picture_as_pdf</mat-icon> Export PDF
+        </button>
+      }
+      @if (selectedIds().size > 0 && activeTab() === 'register') {
+        <button type="button" class="cert-btn cert-btn--secondary" (click)="batchPrintSelected()">
+          <mat-icon>print</mat-icon> Print Pack ({{ selectedIds().size }})
+        </button>
+      }
+      @if (canIssue()) {
+        <button type="button" class="cert-btn cert-btn--primary" (click)="openIssueDialog('TRANSFER_CERTIFICATE')">
+          <mat-icon>swap_horiz</mat-icon> Issue TC
+        </button>
+        <button type="button" class="cert-btn cert-btn--primary" (click)="openIssueDialog('COURSE_COMPLETION_CERTIFICATE')">
+          <mat-icon>workspace_premium</mat-icon> Issue CCC
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- KPI Strip -->
+  <div class="cert-kpi-grid">
+    <div class="cert-kpi-card">
+      <span class="cert-kpi-label">Active Transfer Certificates</span>
+      <span class="cert-kpi-value">{{ summary().activeTransferCertificates }}</span>
+    </div>
+    <div class="cert-kpi-card">
+      <span class="cert-kpi-label">Active Course Completion</span>
+      <span class="cert-kpi-value">{{ summary().activeCourseCompletionCertificates }}</span>
+    </div>
+    <div class="cert-kpi-card" [class.cert-kpi-card--alert]="summary().pendingApprovalRequests > 0">
+      <span class="cert-kpi-label">Pending Admin Approvals</span>
+      <span class="cert-kpi-value">{{ summary().pendingApprovalRequests }}</span>
+    </div>
+    <div class="cert-kpi-card">
+      <span class="cert-kpi-label">Superseded / Cancelled Archive</span>
+      <span class="cert-kpi-value">{{ summary().supersededOrCancelledCount }}</span>
+    </div>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <div class="cert-tabs" role="tablist" aria-label="Certificate views">
+    <button type="button" role="tab" class="cert-tab" [class.cert-tab--active]="activeTab() === 'register'"
+      [attr.aria-selected]="activeTab() === 'register'" (click)="switchTab('register')">
+      <mat-icon>fact_check</mat-icon> Certificates Register
+    </button>
+    <button type="button" role="tab" class="cert-tab" [class.cert-tab--active]="activeTab() === 'approvals'"
+      [attr.aria-selected]="activeTab() === 'approvals'" (click)="switchTab('approvals')">
+      <mat-icon>gavel</mat-icon> Pending Approvals
+      @if (summary().pendingApprovalRequests > 0) {
+        <span class="cert-tab-pill">{{ summary().pendingApprovalRequests }}</span>
+      }
+    </button>
+    @if (canIssue()) {
+      <button type="button" role="tab" class="cert-tab" [class.cert-tab--active]="activeTab() === 'bulk'"
+        [attr.aria-selected]="activeTab() === 'bulk'" (click)="switchTab('bulk')">
+        <mat-icon>groups</mat-icon> Bulk Issue (Cohort)
+      </button>
+    }
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════════ -->
+  <!-- TAB 1: CERTIFICATES REGISTER                                              -->
+  <!-- ══════════════════════════════════════════════════════════════════════════ -->
+  @if (activeTab() === 'register') {
+    <div class="cert-toolbar">
+      <input id="cert-register-search" name="certRegisterSearch" type="text" class="cert-input cert-search" [(ngModel)]="searchQuery"
+        (ngModelChange)="onRegisterSearchInput()" placeholder="Search by Cert No, Student Name, Register No, Admission No…" />
+      <select id="cert-filter-type" name="certFilterType" class="cert-select" [(ngModel)]="filterType" (ngModelChange)="onSearchChange()" aria-label="Certificate Type">
+        <option value="">All Types</option>
+        <option value="TRANSFER_CERTIFICATE">Transfer Certificate (TC)</option>
+        <option value="COURSE_COMPLETION_CERTIFICATE">Course Completion (CCC)</option>
+      </select>
+      <select id="cert-filter-status" name="certFilterStatus" class="cert-select" [(ngModel)]="filterStatus" (ngModelChange)="onSearchChange()" aria-label="Status">
+        <option value="">All Statuses</option>
+        <option value="ISSUED">Issued (Active)</option>
+        <option value="SUPERSEDED">Superseded</option>
+        <option value="CANCELLED">Cancelled</option>
+      </select>
+    </div>
+
+    <div class="content-card mlp-table-card">
+      @if (loadingRegister()) {
+        <div class="cert-loading"><mat-spinner diameter="36"></mat-spinner></div>
+      } @else {
+        <div class="table-wrapper">
+          <table mat-table [dataSource]="rows()" matSort
+            [matSortActive]="sortActive()" [matSortDirection]="sortDirection()"
+            (matSortChange)="onSortChange($event)" matSortDisableClear class="cert-table">
+
+            <ng-container matColumnDef="select">
+              <th mat-header-cell *matHeaderCellDef class="col-check">
+                <mat-checkbox color="primary" [checked]="allSelected()" [indeterminate]="someSelected()"
+                  (change)="toggleSelectAll($event.checked)" aria-label="Select all active certificates">
+                </mat-checkbox>
+              </th>
+              <td mat-cell *matCellDef="let row" class="col-check">
+                <mat-checkbox color="primary" [disabled]="row.status !== 'ISSUED'"
+                  [checked]="selectedIds().has(row.id)"
+                  (change)="toggleSelectRow(row.id, $event.checked)"
+                  [attr.aria-label]="'Select ' + row.certificateNumber">
+                </mat-checkbox>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="certificateNumber">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Certificate No</th>
+              <td mat-cell *matCellDef="let row">
+                <div class="cert-mono">{{ row.certificateNumber }}</div>
+                <div class="cert-sub">v{{ row.version }} · {{ row.courseName || '—' }}</div>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="certificateType">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Type</th>
+              <td mat-cell *matCellDef="let row">{{ typeShortLabel(row.certificateType) }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="studentName">
+              <th mat-header-cell *matHeaderCellDef>Student</th>
+              <td mat-cell *matCellDef="let row">
+                <div class="cert-cell-title">{{ row.studentName }}</div>
+                <div class="cert-sub cert-mono">Reg: {{ row.universityRegistrationNumber || '—' }}</div>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="dateOfLeaving">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Date of Leaving</th>
+              <td mat-cell *matCellDef="let row" class="cert-num">{{ row.dateOfLeaving | date:'dd/MM/yyyy' }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="issueDate">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Issue Date</th>
+              <td mat-cell *matCellDef="let row" class="cert-num">{{ row.issueDate | date:'dd/MM/yyyy' }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="status">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+              <td mat-cell *matCellDef="let row">
+                <cms-status-badge [status]="row.status"></cms-status-badge>
+                @if (!row.clearancePassed) {
+                  <span class="cert-flag-chip" matTooltip="Released with Admin Clearance Override">Override</span>
+                }
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="reprintCount">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Reprints</th>
+              <td mat-cell *matCellDef="let row" class="cert-num">
+                {{ row.reprintCount }}
+                @if (!row.firstPrintedAt && row.status === 'ISSUED') {
+                  <div class="cert-sub">Not printed</div>
+                }
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="issuedBy">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Issued By</th>
+              <td mat-cell *matCellDef="let row">
+                <div>{{ row.issuedBy }}</div>
+                <div class="cert-sub cert-num">{{ row.issuedAt | date:'dd/MM/yy HH:mm' }}</div>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="actions">
+              <th mat-header-cell *matHeaderCellDef>Actions</th>
+              <td mat-cell *matCellDef="let row" class="col-actions">
+                <button type="button" class="cert-icon-btn" (click)="downloadCertificate(row)"
+                  [matTooltip]="row.status === 'ISSUED' ? (row.firstPrintedAt ? 'Reprint Archived PDF (MinIO)' : 'Print Official PDF (MinIO)') : 'Download Archived Copy'">
+                  <mat-icon>{{ row.status === 'ISSUED' ? 'print' : 'download' }}</mat-icon>
+                </button>
+                <button type="button" class="cert-icon-btn" (click)="openVersionHistory(row)" matTooltip="Version History">
+                  <mat-icon>history</mat-icon>
+                </button>
+                @if (row.status === 'ISSUED' && (canApproveReissue() || canIssue())) {
+                  <button type="button" class="cert-icon-btn" (click)="openReissueModal(row)"
+                    [matTooltip]="canApproveReissue() ? 'Re-issue Edited Copy (Admin)' : 'Request Edited Re-issue'">
+                    <mat-icon>edit_document</mat-icon>
+                  </button>
+                }
+                @if (row.status === 'ISSUED' && canCancel()) {
+                  <button type="button" class="cert-icon-btn cert-icon-btn--danger" (click)="openCancelDialog(row)"
+                    matTooltip="Cancel Certificate">
+                    <mat-icon>cancel</mat-icon>
+                  </button>
+                }
+              </td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;"
+              [class.row-selected]="selectedIds().has(row.id)"></tr>
+          </table>
+
+          @if (rows().length === 0) {
+            <div class="cert-empty">No certificates found matching the current filters.</div>
+          }
+        </div>
+      }
+
+      <mat-paginator [length]="totalElements()" [pageIndex]="pageIndex()" [pageSize]="pageSize()"
+        [pageSizeOptions]="[10, 20, 50]" (page)="onPageChange($event)" showFirstLastButtons>
+      </mat-paginator>
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════════════════════ -->
+  <!-- TAB 2: PENDING APPROVALS (MAKER-CHECKER)                                  -->
+  <!-- ══════════════════════════════════════════════════════════════════════════ -->
+  @if (activeTab() === 'approvals') {
+    <div class="cert-toolbar">
+      <select id="cert-approval-status" name="certApprovalStatus" class="cert-select" [(ngModel)]="approvalStatusFilter" (ngModelChange)="onApprovalsFilterChange()" aria-label="Approval Status">
+        <option value="PENDING">Pending Review</option>
+        <option value="APPROVED">Approved</option>
+        <option value="REJECTED">Rejected</option>
+        <option value="CANCELLED">Withdrawn</option>
+        <option value="">All Requests</option>
+      </select>
+    </div>
+
+    <div class="cert-approval-list">
+      @if (loadingApprovals()) {
+        <div class="cert-loading"><mat-spinner diameter="36"></mat-spinner></div>
+      } @else if (approvals().length === 0) {
+        <div class="content-card cert-empty">No approval requests found.</div>
+      } @else {
+        @for (req of approvals(); track req.id) {
+          <div class="content-card cert-approval-card">
+            <div class="cert-approval-hdr">
+              <div>
+                <div class="cert-approval-title">
+                  <span class="cert-type-tag">{{ req.requestType === 'CLEARANCE_OVERRIDE' ? 'Clearance Override' : 'Edited Re-issue' }}</span>
+                  <strong>{{ req.studentName }}</strong>
+                  <span class="cert-mono cert-sub">Reg: {{ req.universityRegistrationNumber }}</span>
+                </div>
+                <div class="cert-sub">
+                  {{ typeShortLabel(req.certificateType) }} · Requested by <strong>{{ req.requestedBy }}</strong> on {{ req.requestedAt | date:'dd/MM/yyyy HH:mm' }}
+                </div>
+              </div>
+              <cms-status-badge [status]="req.status"></cms-status-badge>
+            </div>
+
+            <div class="cert-approval-reason">
+              <span class="cert-label-sm">Request Reason:</span> {{ req.requestReason }}
+            </div>
+
+            @if (req.requestType === 'CLEARANCE_OVERRIDE' && req.liveClearance) {
+              <div class="cert-clearance-box" [class.cert-clearance-box--danger]="req.duesIncreasedSinceRequest">
+                <div class="cert-label-sm">Live 6-Point Clearance Status:</div>
+                @if (req.liveClearance.blockers.length === 0) {
+                  <p class="cert-ok-text">All dues have now been cleared!</p>
+                } @else {
+                  <ul class="cert-blocker-list">
+                    @for (b of req.liveClearance.blockers; track b) {
+                      <li>{{ b }}</li>
+                    }
+                  </ul>
+                }
+                @if (req.duesIncreasedSinceRequest && req.status === 'PENDING') {
+                  <div class="cert-delta-alert">
+                    <strong>Warning:</strong> Student dues/blockers increased since this request was submitted.
+                    <mat-checkbox color="primary" [checked]="!!acknowledgeMap()[req.id]"
+                      (change)="toggleAcknowledge(req.id, $event.checked)">
+                      I have reviewed the updated live dues and explicitly approve releasing this certificate.
+                    </mat-checkbox>
+                  </div>
+                }
+              </div>
+            }
+
+            @if (req.requestType === 'EDITED_REISSUE' && req.fieldDiffs.length > 0) {
+              <div class="cert-diff-wrap">
+                <div class="cert-label-sm">Changes from {{ req.targetCertificateNumber }}:</div>
+                <table class="cert-diff-table">
+                  <thead><tr><th>Field</th><th>Previous</th><th>Proposed</th></tr></thead>
+                  <tbody>
+                    @for (d of req.fieldDiffs; track d.fieldLabel) {
+                      <tr>
+                        <td>{{ d.fieldLabel }}</td>
+                        <td class="cert-diff-old">{{ d.previousValue || '—' }}</td>
+                        <td class="cert-diff-new">{{ d.proposedValue || '—' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            @if (req.status === 'PENDING') {
+              <div class="cert-approval-actions">
+                @if (canApproveItem(req)) {
+                  <button type="button" class="cert-btn cert-btn--primary"
+                    [disabled]="processingApprovalId() === req.id || (req.duesIncreasedSinceRequest && !acknowledgeMap()[req.id])"
+                    (click)="approveItem(req)">
+                    <mat-icon>check_circle</mat-icon> Approve &amp; Issue PDF
+                  </button>
+                  <button type="button" class="cert-btn cert-btn--danger"
+                    [disabled]="processingApprovalId() === req.id" (click)="openRejectDialog(req)">
+                    <mat-icon>block</mat-icon> Reject
+                  </button>
+                }
+                @if (canWithdrawItem(req)) {
+                  <button type="button" class="cert-btn cert-btn--secondary"
+                    [disabled]="processingApprovalId() === req.id" (click)="withdrawItem(req)">
+                    Withdraw
+                  </button>
+                }
+              </div>
+            } @else if (req.reviewedBy) {
+              <div class="cert-sub">
+                Reviewed by <strong>{{ req.reviewedBy }}</strong> on {{ req.reviewedAt | date:'dd/MM/yyyy HH:mm' }}
+                @if (req.reviewRemarks) { · {{ req.reviewRemarks }} }
+                @if (req.resultingCertificateNumber) { · Issued <span class="cert-mono">{{ req.resultingCertificateNumber }}</span> }
+              </div>
+            }
+          </div>
+        }
+      }
+    </div>
+
+    @if (approvalsTotal() > 0) {
+      <div class="content-card">
+        <mat-paginator [length]="approvalsTotal()" [pageIndex]="approvalsPage()" [pageSize]="approvalsPageSize()"
+          [pageSizeOptions]="[10, 20, 50]" (page)="onApprovalsPageChange($event)" showFirstLastButtons>
+        </mat-paginator>
+      </div>
+    }
+  }
+
+  <!-- ══════════════════════════════════════════════════════════════════════════ -->
+  <!-- TAB 3: BULK ISSUE (GRADUATED COHORT — TC OR CCC SEPARATELY)               -->
+  <!-- ══════════════════════════════════════════════════════════════════════════ -->
+  @if (activeTab() === 'bulk') {
+    <div class="content-card cert-bulk-card">
+      <div class="cert-bulk-form">
+        <div class="cert-field">
+          <label for="bulk-type">Certificate Type (Issued Separately)</label>
+          <select id="bulk-type" class="cert-select" [(ngModel)]="bulkType" (ngModelChange)="loadBulkPreview()">
+            <option value="TRANSFER_CERTIFICATE">Transfer Certificate (TC)</option>
+            <option value="COURSE_COMPLETION_CERTIFICATE">Course Completion Certificate (CCC)</option>
+          </select>
+        </div>
+        <div class="cert-field">
+          <label for="bulk-cohort">Graduated Cohort</label>
+          <select id="bulk-cohort" class="cert-select" [(ngModel)]="bulkCohortId" (ngModelChange)="loadBulkPreview()">
+            <option [ngValue]="null">— Select Cohort —</option>
+            @for (c of cohorts(); track c.id) {
+              <option [ngValue]="c.id">{{ c.displayName }}</option>
+            }
+          </select>
+        </div>
+        <div class="cert-field">
+          <label for="bulk-leaving">Batch Date of Leaving</label>
+          <cms-date-input inputId="bulk-leaving" [(ngModel)]="bulkLeavingDate" (ngModelChange)="loadBulkPreview()"></cms-date-input>
+        </div>
+        <div class="cert-field">
+          <label for="bulk-issue-date">Issue Date</label>
+          <cms-date-input inputId="bulk-issue-date" [(ngModel)]="bulkIssueDate"></cms-date-input>
+        </div>
+        <div class="cert-field">
+          <label for="bulk-conduct">Default Conduct</label>
+          <select id="bulk-conduct" class="cert-select" [(ngModel)]="bulkConduct">
+            @for (opt of CONDUCT_OPTIONS; track opt) {
+              <option [value]="opt">{{ opt }}</option>
+            }
+          </select>
+        </div>
+        @if (bulkType === 'TRANSFER_CERTIFICATE') {
+          <div class="cert-field">
+            <label for="bulk-reason">Reason for Leaving</label>
+            <select id="bulk-reason" class="cert-select" [(ngModel)]="bulkReasonChoice">
+              @for (opt of REASON_OPTIONS; track opt) {
+                <option [value]="opt">{{ opt }}</option>
+              }
+            </select>
+            @if (bulkReasonChoice === 'OTHER') {
+              <input id="bulk-custom-reason" name="bulkCustomReason" type="text" class="cert-input"
+                [(ngModel)]="bulkCustomReason" placeholder="Enter custom reason" />
+            }
+          </div>
+          <div class="cert-field">
+            <label for="bulk-promo">Whether Qualified for Promotion</label>
+            <select id="bulk-promo" class="cert-select" [(ngModel)]="bulkPromotionChoice">
+              @for (opt of PROMOTION_OPTIONS; track opt) {
+                <option [value]="opt">{{ opt }}</option>
+              }
+            </select>
+            @if (bulkPromotionChoice === 'OTHER') {
+              <input id="bulk-custom-promo" name="bulkCustomPromotion" type="text" class="cert-input"
+                [(ngModel)]="bulkCustomPromotion" placeholder="Enter custom promotion text" />
+            }
+          </div>
+        }
+      </div>
+
+      @if (bulkResult()) {
+        <div class="cert-bulk-banner">
+          <span>
+            Bulk Run Complete: <strong>{{ bulkResult()!.issuedCount }}</strong> issued,
+            <strong>{{ bulkResult()!.skippedOrFailedCount }}</strong> skipped/failed.
+          </span>
+          @if (bulkResult()!.issuedCertificateIds.length > 0) {
+            <button type="button" class="cert-btn cert-btn--primary" (click)="downloadBulkPrintPack()">
+              <mat-icon>print</mat-icon> Download Merged Print Pack ({{ bulkResult()!.issuedCertificateIds.length }})
+            </button>
+          }
+        </div>
+      }
+
+      @if (loadingBulk()) {
+        <div class="cert-loading"><mat-spinner diameter="32"></mat-spinner></div>
+      } @else if (bulkRows().length > 0) {
+        <div class="cert-bulk-actions-bar">
+          <span class="cert-sub">
+            Only cleared, profile-complete GRADUATED students are enabled. Uncleared students must be handled individually via Single Issue.
+          </span>
+          <button type="button" class="cert-btn cert-btn--primary"
+            [disabled]="!canExecuteBulkIssue()" (click)="executeBulkIssue()">
+            <mat-icon>workspace_premium</mat-icon>
+            {{ issuingBulk() ? 'Issuing…' : 'Issue Selected (' + bulkSelectedIds().size + ')' }}
+          </button>
+        </div>
+
+        <div class="table-wrapper">
+          <table class="cert-plain-table">
+            <thead>
+              <tr>
+                <th class="col-check">
+                  <mat-checkbox color="primary" [checked]="bulkAllSelected()" [indeterminate]="bulkSomeSelected()"
+                    (change)="toggleBulkSelectAll($event.checked)" aria-label="Select all eligible students">
+                  </mat-checkbox>
+                </th>
+                <th>Student</th>
+                <th>Graduation</th>
+                <th>Course Start</th>
+                <th>Preview Certificate No</th>
+                <th>Status / Blockers</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of bulkRows(); track r.studentId) {
+                <tr [class.row-selected]="bulkSelectedIds().has(r.studentId)" [class.row-blocked]="!r.selectable">
+                  <td class="col-check">
+                    <mat-checkbox color="primary" [disabled]="!r.selectable"
+                      [checked]="bulkSelectedIds().has(r.studentId)"
+                      (change)="toggleBulkSelectRow(r.studentId, $event.checked)">
+                    </mat-checkbox>
+                  </td>
+                  <td>
+                    <div class="cert-cell-title">{{ r.studentName }}</div>
+                    <div class="cert-sub cert-mono">Reg: {{ r.universityRegistrationNumber || 'Missing' }}</div>
+                  </td>
+                  <td>
+                    <span class="cert-grad-pill" [class.cert-grad-pill--verified]="r.graduationVerification === 'SYSTEM_VERIFIED'">
+                      {{ r.graduationVerification === 'SYSTEM_VERIFIED' ? 'System-Verified' : 'Legacy / Manual' }}
+                    </span>
+                  </td>
+                  <td class="cert-num">
+                    {{ r.defaultCourseStartDate || '—' }}
+                    <div class="cert-sub">{{ sourceBadgeLabel(r.courseStartDateSource) }}</div>
+                  </td>
+                  <td class="cert-mono">{{ r.previewCertificateNumber || '—' }}</td>
+                  <td>
+                    @if (r.selectable) {
+                      <span class="cert-ok-text">Ready to Issue</span>
+                    } @else {
+                      <ul class="cert-blocker-list">
+                        @for (b of r.blockReasons; track b) {
+                          <li>{{ b }}</li>
+                        }
+                      </ul>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (bulkCohortId) {
+        <div class="cert-empty">No GRADUATED students found in the selected cohort.</div>
+      }
+    </div>
+  }
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════ -->
+<!-- VERSION HISTORY FLYOUT DRAWER                                             -->
+<!-- ══════════════════════════════════════════════════════════════════════════ -->
+@if (historyOpen()) {
+  <cms-flyout-panel width="520px" ariaLabel="Certificate Version History" (closed)="closeVersionHistory()">
+    <div class="cert-flyout">
+      <div class="cert-flyout-hdr">
+        <h2>Version History</h2>
+        <p class="cert-sub">{{ historyTitle() }}</p>
+      </div>
+      @if (historyLoading()) {
+        <div class="cert-loading"><mat-spinner diameter="32"></mat-spinner></div>
+      } @else {
+        @for (h of historyRows(); track h.id) {
+          <div class="cert-version-card" [class.cert-version-card--muted]="h.status !== 'ISSUED'">
+            <div class="cert-version-top">
+              <div>
+                <strong class="cert-mono">{{ h.certificateNumber }} (v{{ h.version }})</strong>
+                <div class="cert-sub">Issued by {{ h.issuedBy }} on {{ h.issuedAt | date:'dd/MM/yyyy HH:mm' }}</div>
+              </div>
+              <cms-status-badge [status]="h.status"></cms-status-badge>
+            </div>
+            <div class="cert-version-meta">
+              <span>Period: {{ h.courseStartDate | date:'dd/MM/yyyy' }} – {{ h.dateOfLeaving | date:'dd/MM/yyyy' }}</span>
+              <span>Conduct: {{ h.conductAndCharacter }}</span>
+              <span>Reprints: {{ h.reprintCount }}</span>
+            </div>
+            @if (h.reissueReason) {
+              <div class="cert-sub"><strong>Re-issue Reason:</strong> {{ h.reissueReason }}</div>
+            }
+            @if (h.cancellationReason) {
+              <div class="cert-sub"><strong>Cancelled:</strong> {{ h.cancellationReason }} ({{ h.cancelledBy }})</div>
+            }
+            <div class="cert-version-actions">
+              <button type="button" class="cert-btn" [class.cert-btn--primary]="h.status === 'ISSUED'"
+                [class.cert-btn--secondary]="h.status !== 'ISSUED'" (click)="downloadCertificate(h)">
+                <mat-icon>{{ h.status === 'ISSUED' ? 'print' : 'download' }}</mat-icon>
+                {{ h.status === 'ISSUED' ? 'Print / Reprint Official PDF' : 'Download Archived v' + h.version + ' (' + h.status + ')' }}
+              </button>
+            </div>
+          </div>
+        }
+      }
+    </div>
+  </cms-flyout-panel>
+}
+
+<!-- ══════════════════════════════════════════════════════════════════════════ -->
+<!-- INDEPENDENT ISSUE TC / ISSUE CCC DIALOG                                   -->
+<!-- ══════════════════════════════════════════════════════════════════════════ -->
+@if (activeIssueDialogType(); as issueType) {
+  <app-issue-certificate-dialog
+    [certificateType]="issueType"
+    [academicYears]="academicYears()"
+    [programs]="programs()"
+    [allCourses]="allCourses()"
+    (closed)="closeIssueDialog()"
+    (issued)="onCertificateIssued($event)">
+  </app-issue-certificate-dialog>
+}
+
+<!-- ══════════════════════════════════════════════════════════════════════════ -->
+<!-- RE-ISSUE (EDITED COPY) MODAL                                              -->
+<!-- ══════════════════════════════════════════════════════════════════════════ -->
+@if (reissueTarget(); as target) {
+  <div class="cert-modal-backdrop" role="dialog" aria-modal="true" aria-label="Re-issue Edited Certificate" (click)="closeReissueModal()">
+    <div class="cert-modal" (click)="$event.stopPropagation()">
+      <div class="cert-modal-hdr">
+        <h2>{{ canApproveReissue() ? 'Admin Re-issue (New Version)' : 'Request Edited Re-issue' }}</h2>
+        <button type="button" class="cert-icon-btn" (click)="closeReissueModal()" aria-label="Close"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="cert-modal-body">
+        <div class="cert-alert cert-alert--info">
+          Supersedes <strong class="cert-mono">{{ target.certificateNumber }} (v{{ target.version }})</strong> → creates <strong>v{{ target.version + 1 }}</strong>.
+          Both the old PDF and new PDF remain archived in MinIO. Student identity fields (Name, Father/Mother, DOB, Register No) are automatically refreshed from the Student Profile.
+        </div>
+
+        <div class="cert-form-grid">
+          <div class="cert-field">
+            <label for="re-start">Course Start Date</label>
+            <cms-date-input inputId="re-start" [(ngModel)]="reissueStartDate"
+              [disabled]="!canOverrideDate()"></cms-date-input>
+          </div>
+          <div class="cert-field">
+            <label for="re-leaving">Date of Leaving</label>
+            <cms-date-input inputId="re-leaving" [(ngModel)]="reissueLeavingDate"
+              [disabled]="!canOverrideDate()"></cms-date-input>
+          </div>
+          <div class="cert-field">
+            <label for="re-issue-date">Date of Issue</label>
+            <cms-date-input inputId="re-issue-date" [(ngModel)]="reissueIssueDate"></cms-date-input>
+          </div>
+          <div class="cert-field">
+            <label for="re-conduct">Conduct and Character</label>
+            <select id="re-conduct" class="cert-select" [(ngModel)]="reissueConduct">
+              @for (opt of CONDUCT_OPTIONS; track opt) { <option [value]="opt">{{ opt }}</option> }
+            </select>
+          </div>
+        </div>
+
+        @if (target.certificateType === 'TRANSFER_CERTIFICATE') {
+          <div class="cert-form-grid">
+            <div class="cert-field">
+              <label for="re-reason-sel">Reason for Leaving</label>
+              <select id="re-reason-sel" class="cert-select" [(ngModel)]="reissueReasonChoice">
+                @for (opt of REASON_OPTIONS; track opt) { <option [value]="opt">{{ opt }}</option> }
+              </select>
+              @if (reissueReasonChoice === 'OTHER') {
+                <input id="re-custom-reason" name="reissueCustomReason" type="text" class="cert-input" [(ngModel)]="reissueCustomReason" placeholder="Custom reason" />
+              }
+            </div>
+            <div class="cert-field">
+              <label for="re-promo-sel">Whether Qualified for Promotion</label>
+              <select id="re-promo-sel" class="cert-select" [(ngModel)]="reissuePromotionChoice">
+                @for (opt of PROMOTION_OPTIONS; track opt) { <option [value]="opt">{{ opt }}</option> }
+              </select>
+              @if (reissuePromotionChoice === 'OTHER') {
+                <input id="re-custom-promo" name="reissueCustomPromotion" type="text" class="cert-input" [(ngModel)]="reissueCustomPromotion" placeholder="Custom promotion text" />
+              }
+            </div>
+          </div>
+        }
+
+        @if (isReissueLeavingBeforeStart()) {
+          <div class="cert-alert cert-alert--danger">
+            Date of Leaving cannot be earlier than Course Start Date.
+          </div>
+        }
+
+        @if (isReissueDateEdited()) {
+          <div class="cert-field">
+            <label for="re-date-reason">Date Override Reason (Mandatory &amp; Audited)</label>
+            <input id="re-date-reason" name="reissueDateOverrideReason" type="text" class="cert-input"
+              [(ngModel)]="reissueDateOverrideReason" placeholder="Explain why Course Start Date or Date of Leaving was modified…" />
+          </div>
+        }
+
+        <div class="cert-field">
+          <label for="re-approval-reason">Reason for Edited Re-issue (Mandatory &amp; Audited)</label>
+          <textarea id="re-approval-reason" rows="2" class="cert-input" [(ngModel)]="reissueReason"
+            placeholder="Describe what was corrected and why a new report version is needed…"></textarea>
+        </div>
+      </div>
+
+      <div class="cert-modal-footer">
+        <button type="button" class="cert-btn cert-btn--secondary" (click)="closeReissueModal()">Cancel</button>
+        <button type="button" class="cert-btn cert-btn--primary"
+          [disabled]="!canSubmitReissue()"
+          (click)="submitReissue(canApproveReissue())">
+          {{ canApproveReissue() ? 'Supersede & Issue v' + (target.version + 1) : 'Submit for College Admin Approval' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ══════════════════════════════════════════════════════════════════════════ -->
+<!-- CANCEL / REJECT REASON MODAL                                              -->
+<!-- ══════════════════════════════════════════════════════════════════════════ -->
+@if (reasonDialogMode()) {
+  <div class="cert-modal-backdrop" role="dialog" aria-modal="true" [attr.aria-label]="reasonDialogLabel()" (click)="closeReasonDialog()">
+    <div class="cert-modal cert-modal--sm" (click)="$event.stopPropagation()">
+      <div class="cert-modal-hdr">
+        <h2>{{ reasonDialogLabel() }}</h2>
+        <button type="button" class="cert-icon-btn" (click)="closeReasonDialog()" aria-label="Close"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="cert-modal-body">
+        <div class="cert-field">
+          <label for="reason-dialog-text">Reason (Mandatory)</label>
+          <textarea id="reason-dialog-text" rows="3" class="cert-input" [(ngModel)]="reasonDialogText"
+            placeholder="Enter mandatory reason…"></textarea>
+        </div>
+      </div>
+      <div class="cert-modal-footer">
+        <button type="button" class="cert-btn cert-btn--secondary" (click)="closeReasonDialog()">Back</button>
+        <button type="button" class="cert-btn cert-btn--danger"
+          [disabled]="submittingReason() || !reasonDialogText.trim()" (click)="confirmReasonDialog()">
+          {{ reasonDialogMode() === 'cancel' ? 'Confirm Cancellation' : 'Confirm Rejection' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ══════════════════════════════════════════════════════════════════════════ -->
+<!-- CERTIFICATE PRINT PREVIEW MODAL                                           -->
+<!-- ══════════════════════════════════════════════════════════════════════════ -->
+@if (printPreviewOpen()) {
+  <div class="cert-modal-backdrop" role="dialog" aria-modal="true" [attr.aria-label]="printPreviewTitle()" (click)="closePrintPreview()">
+    <div class="cert-modal cert-modal--preview" (click)="$event.stopPropagation()">
+      <div class="cert-modal-hdr">
+        <div class="cert-preview-hdr-info">
+          <h2>{{ printPreviewTitle() }}</h2>
+          <p class="cert-sub cert-mono">{{ printPreviewSubtitle() }}</p>
+        </div>
+        <button type="button" class="cert-icon-btn" (click)="closePrintPreview()" aria-label="Close preview">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
+      <div class="cert-preview-body">
+        @if (printPreviewLoading()) {
+          <div class="cert-loading">
+            <mat-spinner diameter="36"></mat-spinner>
+          </div>
+        } @else if (printPreviewError()) {
+          <div class="cert-alert cert-alert--danger">{{ printPreviewError() }}</div>
+        } @else if (printPreviewSafeUrl()) {
+          <iframe #printPreviewFrame class="cert-preview-frame" [src]="printPreviewSafeUrl()"
+            title="Certificate Print Preview"></iframe>
+        }
+      </div>
+
+      <div class="cert-modal-footer">
+        <button type="button" class="cert-btn cert-btn--secondary" (click)="closePrintPreview()">Close</button>
+        <button type="button" class="cert-btn cert-btn--secondary"
+          [disabled]="printPreviewLoading() || !!printPreviewError() || printingPreview() || !canPrintOrDownloadPreview()"
+          [matTooltip]="printPreviewActionTooltip()"
+          (click)="confirmDownloadFromPreview()">
+          <mat-icon>download</mat-icon> Download PDF
+        </button>
+        <button type="button" class="cert-btn cert-btn--primary"
+          [disabled]="printPreviewLoading() || !!printPreviewError() || printingPreview() || !canPrintOrDownloadPreview()"
+          [matTooltip]="printPreviewActionTooltip()"
+          (click)="confirmPrintFromPreview()">
+          <mat-icon>print</mat-icon> {{ printingPreview() ? 'Preparing…' : 'Print Document' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

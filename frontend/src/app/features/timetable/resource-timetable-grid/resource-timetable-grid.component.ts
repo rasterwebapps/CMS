@@ -21,6 +21,7 @@ import { colorForSessionType, SessionTypeForColor } from '../../../shared/util/s
 import { ResourceWeekModalComponent, ResourceWeekModalData } from './resource-week-modal/resource-week-modal.component';
 import { PeriodService } from '../../period/period.service';
 import { Period } from '../../period/period.model';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 interface TimeColumn {
   key: string;
@@ -42,7 +43,7 @@ type RowSegment =
 @Component({
   selector: 'app-resource-timetable-grid',
   standalone: true,
-  imports: [FormsModule, NgTemplateOutlet, MatDialogModule, MatProgressSpinnerModule, CmsEmptyStateComponent, CmsTourButtonComponent, CmsInfiniteSelectComponent],
+  imports: [FormsModule, NgTemplateOutlet, MatDialogModule, MatProgressSpinnerModule, CmsEmptyStateComponent, CmsTourButtonComponent, CmsInfiniteSelectComponent, CmsDateInputComponent],
   templateUrl: './resource-timetable-grid.component.html',
   styleUrl: './resource-timetable-grid.component.scss',
 })

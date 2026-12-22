@@ -24,6 +24,7 @@ import { ColumnPickerState, CmsColumnPickerComponent } from '../../../shared/col
 
 import { ColumnResizeDirective, CmsWrapTextToggleComponent } from '../../../shared/column-resize';
 import { CmsInfiniteSelectComponent } from '../../../shared/infinite-select/infinite-select.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { InfiniteSelectValue } from '../../../shared/infinite-select/infinite-select.model';
 import { staticOptionsFetchPage } from '../../../shared/infinite-select/infinite-select.utils';
 import { TourService } from '../../../shared/tour/tour.service';
@@ -51,6 +52,7 @@ import { ATTENDANCE_TOUR, ATTENDANCE_FLOW_MAP } from '../../../shared/tour/tours
     CmsIconDeleteComponent,
     CmsColumnPickerComponent, ColumnResizeDirective, CmsWrapTextToggleComponent, CmsTourButtonComponent,
     CmsInfiniteSelectComponent,
+    CmsDateInputComponent,
 ],
   templateUrl: './attendance-list.component.html',
   styleUrl: './attendance-list.component.scss',

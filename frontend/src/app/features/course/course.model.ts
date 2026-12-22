@@ -20,6 +20,10 @@ export interface Course {
   program: Program;
   createdAt: string;
   updatedAt: string;
+  certificateFullName?: string | null;
+  certificateShortName?: string | null;
+  certificateCode?: string | null;
+  certificateDurationYears?: number | null;
 }
 
 export interface CourseRequest {
@@ -29,6 +33,10 @@ export interface CourseRequest {
   rollNumberCode: string;
   programId: number;
   isActive?: boolean;
+  certificateFullName?: string | null;
+  certificateShortName?: string | null;
+  certificateCode?: string | null;
+  certificateDurationYears?: number | null;
 }
 
 export interface CourseStatusUpdateRequest {

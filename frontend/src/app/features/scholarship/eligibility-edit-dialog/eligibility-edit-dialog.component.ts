@@ -7,6 +7,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ScholarshipEligibility, ScholarshipEligibilityRequest } from '../scholarship.model';
 import { ScholarshipService } from '../scholarship.service';
 import { ToastService } from '../../../core/toast/toast.service';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 export interface EligibilityEditDialogData {
   studentId: number;
@@ -17,7 +18,7 @@ export interface EligibilityEditDialogData {
 @Component({
   selector: 'app-eligibility-edit-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, CmsDateInputComponent],
   templateUrl: './eligibility-edit-dialog.component.html',
   styleUrl: './eligibility-edit-dialog.component.scss',
 })

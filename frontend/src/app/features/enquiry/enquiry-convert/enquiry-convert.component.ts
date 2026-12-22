@@ -20,6 +20,7 @@ import { Community } from '../../community/community.model';
 import { BloodGroup } from '../../blood-group/blood-group.model';
 import { ToastService } from '../../../core/toast/toast.service';
 import { CmsTourButtonComponent } from '../../../shared/tour/tour-button.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { TourService } from '../../../shared/tour/tour.service';
 import { ENQUIRY_CONVERT_TOUR, ENQUIRY_CONVERT_FLOW_MAP } from '../../../shared/tour/tours/enquiry.tours';
 import { computeInitials } from '../../../shared/utils/initials';
@@ -92,6 +93,7 @@ const CONV_STEP_FIELDS: Record<number, string[]> = {
     MatIconModule,
     InrPipe,
     CmsTourButtonComponent,
+    CmsDateInputComponent,
   ],
   templateUrl: './enquiry-convert.component.html',
   styleUrl: './enquiry-convert.component.scss',

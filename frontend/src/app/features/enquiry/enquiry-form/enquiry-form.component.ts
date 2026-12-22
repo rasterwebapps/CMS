@@ -21,6 +21,7 @@ import { TourService } from '../../../shared/tour/tour.service';
 import { ENQUIRY_FORM_TOUR, ENQUIRY_FORM_FLOW_MAP } from '../../../shared/tour/tours/enquiry.tours';
 import { scrollToFirstInvalid } from '../../../shared/utils/scroll-to-invalid';
 import { CmsCountryStateDistrictSelectorComponent } from '../../../shared/country-state-district-selector/country-state-district-selector.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import {
   CounsellingStateConfirmDialogComponent,
   CounsellingStateConfirmDialogData,
@@ -105,6 +106,7 @@ const MIN_AUTOCOMPLETE_CHARS = 2;
     MatProgressSpinnerModule,
     CmsTourButtonComponent,
     CmsCountryStateDistrictSelectorComponent,
+    CmsDateInputComponent,
     RoomPreferencePickerComponent],
   templateUrl: './enquiry-form.component.html',
   styleUrl: './enquiry-form.component.scss',

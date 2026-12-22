@@ -5,6 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatRadioModule } from '@angular/material/radio';
 import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { AttendanceService } from '../attendance.service';
 import { AvailableSubject, BulkAttendanceRequest } from '../attendance.model';
 import { ToastService } from '../../../core/toast/toast.service';
@@ -26,7 +27,8 @@ interface StudentAttendanceRow {
     MatButtonModule,
     MatProgressSpinnerModule,
     MatRadioModule,
-    PageHeaderComponent],
+    PageHeaderComponent,
+    CmsDateInputComponent],
   templateUrl: './attendance-mark.component.html',
   styleUrl: './attendance-mark.component.scss',
 })

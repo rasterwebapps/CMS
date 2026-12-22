@@ -246,7 +246,7 @@
           </label>
           <label class="field">
             <span>Deposit Date *</span>
-            <input type="date" [(ngModel)]="depositDate" />
+            <cms-date-input [(ngModel)]="depositDate" ariaLabel="Deposit Date" />
           </label>
           <label class="field">
             <span>Deposit Mode *</span>
@@ -287,7 +287,7 @@
         </p>
         <label class="field">
           <span>Bank Value / Credit Date *</span>
-          <input type="date" [(ngModel)]="clearValueDate" />
+          <cms-date-input [(ngModel)]="clearValueDate" ariaLabel="Bank Value / Credit Date" />
         </label>
         <label class="field">
           <span>Clearance Remarks (mandatory if &gt; 90 days from instrument date)</span>

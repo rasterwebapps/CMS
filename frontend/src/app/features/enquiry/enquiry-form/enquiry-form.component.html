@@ -135,9 +135,9 @@
                 <div class="field-row field-row--3">
                   <div class="field-group">
                     <label for="enq-dob" class="field-label">Date of Birth <span class="field-required">*</span></label>
-                    <input id="enq-dob" type="date" class="field-input" formControlName="dateOfBirth"
-                           [attr.max]="dobMaxStr" autocomplete="bday"
-                           [class.field-input--error]="form.get('dateOfBirth')?.invalid && form.get('dateOfBirth')?.touched" />
+                    <cms-date-input inputId="enq-dob" formControlName="dateOfBirth"
+                           [max]="dobMaxStr" autocomplete="bday"
+                           [invalid]="!!(form.get('dateOfBirth')?.invalid && form.get('dateOfBirth')?.touched)" />
                     @if (form.get('dateOfBirth')?.invalid && form.get('dateOfBirth')?.touched) {
                       <p class="field-error">Required, must be in the past</p>
                     }
@@ -363,9 +363,9 @@
                 <div class="field-row">
                   <div class="field-group">
                     <label for="enq-date" class="field-label">Enquiry Date <span class="field-required">*</span></label>
-                    <input id="enq-date" type="date" class="field-input" formControlName="enquiryDate"
-                           [attr.max]="maxDateStr" required
-                           [class.field-input--error]="form.get('enquiryDate')?.invalid && form.get('enquiryDate')?.touched" />
+                    <cms-date-input inputId="enq-date" formControlName="enquiryDate"
+                           [max]="maxDateStr" [required]="true"
+                           [invalid]="!!(form.get('enquiryDate')?.invalid && form.get('enquiryDate')?.touched)" />
                     @if (form.get('enquiryDate')?.invalid && form.get('enquiryDate')?.touched) {
                       <p class="field-error">Date is required</p>
                     }

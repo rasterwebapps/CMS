@@ -60,4 +60,15 @@ public interface EnquiryDocumentRepository extends JpaRepository<EnquiryDocument
         + "LEFT JOIN FETCH ed.enquiry "
         + "WHERE ed.id IN :ids")
     List<EnquiryDocument> findByIdInWithAdmissionAndStudent(@Param("ids") List<Long> ids);
+
+    @Query("SELECT COUNT(ed) FROM EnquiryDocument ed "
+        + "WHERE ed.admission.student.id = :studentId "
+        + "AND ed.status = com.cms.model.enums.DocumentVerificationStatus.VERIFIED")
+    long countUnreturnedVerifiedDocumentsByStudentId(@Param("studentId") Long studentId);
+
+    @Query("SELECT ed.admission.student.id, COUNT(ed) FROM EnquiryDocument ed "
+        + "WHERE ed.admission.student.id IN :studentIds "
+        + "AND ed.status = com.cms.model.enums.DocumentVerificationStatus.VERIFIED "
+        + "GROUP BY ed.admission.student.id")
+    List<Object[]> countUnreturnedVerifiedDocumentsGroupedByStudentIds(@Param("studentIds") List<Long> studentIds);
 }

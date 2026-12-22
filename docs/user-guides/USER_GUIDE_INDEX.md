@@ -12,6 +12,7 @@
 | College Administrator | [COLLEGE_ADMIN_USER_GUIDE.md](./COLLEGE_ADMIN_USER_GUIDE.md) | ~1.5 hours |
 | Front Office Staff | [FRONT_OFFICE_USER_GUIDE.md](./FRONT_OFFICE_USER_GUIDE.md) | ~1 hour |
 | Cashier / Finance | [CASHIER_USER_GUIDE.md](./CASHIER_USER_GUIDE.md) | ~45 min |
+| Certificates (TC / CCC Issuance) | [CERTIFICATE_ISSUANCE_USER_GUIDE.md](./CERTIFICATE_ISSUANCE_USER_GUIDE.md) | ~20 min |
 
 ---
 

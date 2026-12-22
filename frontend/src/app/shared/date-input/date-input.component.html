@@ -1,0 +1,35 @@
+<div
+  class="cms-date-field"
+  [class.cms-date-field--disabled]="isDisabled()"
+  [class.cms-date-field--readonly]="readonly()"
+  [class.cms-date-field--invalid]="invalid()"
+  [class.cms-date-field--compact]="size() === 'compact'"
+  [class.cms-date-field--inline]="appearance() === 'inline'"
+>
+  <input
+    #dateInput
+    type="date"
+    class="cms-date-input"
+    [attr.id]="inputId() || null"
+    [attr.name]="name() || null"
+    [attr.min]="min() || null"
+    [attr.max]="max() || null"
+    [attr.aria-label]="ariaLabel() || null"
+    [attr.autocomplete]="autocomplete() || null"
+    [value]="internalValue()"
+    [disabled]="isDisabled()"
+    [readOnly]="readonly()"
+    [required]="required()"
+    (input)="onInput($event)"
+    (blur)="onBlur()"
+  />
+  <button
+    type="button"
+    class="cms-date-trigger"
+    [attr.aria-label]="buttonAriaLabel()"
+    [disabled]="isTriggerDisabled()"
+    (click)="openPicker()"
+  >
+    <mat-icon aria-hidden="true">calendar_today</mat-icon>
+  </button>
+</div>

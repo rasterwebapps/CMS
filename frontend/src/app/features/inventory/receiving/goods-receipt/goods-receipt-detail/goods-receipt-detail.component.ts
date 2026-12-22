@@ -8,6 +8,7 @@ import { GoodsReceiptService } from '../goods-receipt.service';
 import { GoodsReceipt, GoodsReceiptLine, ReceivablePurchaseOrderLine } from '../goods-receipt.model';
 import { ConfirmDialogComponent } from '../../../../../shared/confirm-dialog/confirm-dialog.component';
 import { CmsStatusBadgeComponent } from '../../../../../shared/status-badge/status-badge.component';
+import { CmsDateInputComponent } from '../../../../../shared/date-input/date-input.component';
 import { ToastService } from '../../../../../core/toast/toast.service';
 import { ProductService } from '../../../product/product.service';
 import { ProductUomLevel } from '../../../product/product.model';
@@ -25,6 +26,7 @@ import { InventoryBin } from '../../../rack/inventory-rack.model';
     MatDialogModule,
     MatProgressSpinnerModule,
     CmsStatusBadgeComponent,
+    CmsDateInputComponent,
   ],
   templateUrl: './goods-receipt-detail.component.html',
   styleUrl: './goods-receipt-detail.component.scss',

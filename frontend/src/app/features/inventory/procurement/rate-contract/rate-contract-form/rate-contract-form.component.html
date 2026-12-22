@@ -51,15 +51,15 @@
             <div class="rc-form-grid">
               <div class="field-group">
                 <label for="rc-start" class="field-label">Start Date <span class="required-star">*</span></label>
-                <input id="rc-start" type="date" class="field-input" formControlName="startDate"
-                  [class.field-input--error]="form.get('startDate')?.invalid && form.get('startDate')?.touched" />
+                <cms-date-input inputId="rc-start" formControlName="startDate"
+                  [invalid]="!!(form.get('startDate')?.invalid && form.get('startDate')?.touched)"></cms-date-input>
                 @if (form.get('startDate')?.invalid && form.get('startDate')?.touched) {
                   <p class="field-error">{{ getErrorMessage('startDate') }}</p>
                 }
               </div>
               <div class="field-group">
                 <label for="rc-end" class="field-label">End Date</label>
-                <input id="rc-end" type="date" class="field-input" formControlName="endDate" />
+                <cms-date-input inputId="rc-end" formControlName="endDate"></cms-date-input>
                 <p class="field-hint">Leave blank for an open-ended contract</p>
               </div>
             </div>
@@ -71,7 +71,7 @@
               </div>
               <div class="field-group">
                 <label for="rc-renewal" class="field-label">Renewal Reminder Date</label>
-                <input id="rc-renewal" type="date" class="field-input" formControlName="renewalReminderDate" />
+                <cms-date-input inputId="rc-renewal" formControlName="renewalReminderDate"></cms-date-input>
               </div>
             </div>
 

@@ -46,6 +46,7 @@ GUIDES=(
   "COLLEGE_ADMIN_USER_GUIDE"
   "FRONT_OFFICE_USER_GUIDE"
   "CASHIER_USER_GUIDE"
+  "CERTIFICATE_ISSUANCE_USER_GUIDE"
   "USER_GUIDE_INDEX"
 )
 
@@ -53,6 +54,7 @@ TITLES=(
   "College Admin Guide"
   "Front Office User Guide"
   "Cashier User Guide"
+  "Certificate Issuance (TC / CCC) User Guide"
   "User Guide Index"
 )
 

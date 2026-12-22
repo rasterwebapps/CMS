@@ -22,3 +22,10 @@ Apply these guardrails automatically to every new or modified Angular screen in 
 
 5. **Pre-completion audit.**
    - Before finishing any new or refactored screen, grep its `.scss` and `.html` files for hardcoded hex colors, `style=`, and `type="checkbox"`, and verify Light Mode, Dark Mode, and Theme Colour switching.
+
+## Angular UI Rule: Datepicker Fields
+- Never render a bare date input or datepicker without a visible, clickable calendar icon trigger.
+- Always place the calendar icon consistently on the right side (suffix/addon) using the project's existing UI library and icon set.
+- Clicking the icon must open/toggle the calendar popup; icon buttons must use `type="button"`, `aria-label="Open calendar"`, `cursor: pointer`, and respect disabled/readonly states.
+- Ensure text padding prevents overlap with the icon on desktop and mobile viewports.
+- Reuse the project's shared datepicker wrapper/component whenever one exists instead of creating one-off date inputs.

@@ -32,6 +32,7 @@ import { printFeeReceipt, downloadFeeReceipt } from '../../../shared/utils/print
 import { CmsColumnPickerComponent, ColumnPickerState } from '../../../shared/column-picker';
 import { ColumnResizeDirective, CmsWrapTextToggleComponent } from '../../../shared/column-resize';
 import { CmsInfiniteSelectComponent } from '../../../shared/infinite-select/infinite-select.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { InfiniteSelectValue } from '../../../shared/infinite-select/infinite-select.model';
 import { staticOptionsFetchPage } from '../../../shared/infinite-select/infinite-select.utils';
 import { getPaymentModeShortLabel } from '../../../shared/utils/payment-mode.utils';
@@ -63,6 +64,7 @@ const SORT_FIELD_MAP: Record<string, string> = {
     CmsColumnPickerComponent,
     ColumnResizeDirective, CmsWrapTextToggleComponent,
     CmsInfiniteSelectComponent,
+    CmsDateInputComponent,
   ],
   templateUrl: './receipts-list.component.html',
   styleUrl: './receipts-list.component.scss',

@@ -56,8 +56,8 @@
 
           <div class="field-group">
             <label for="cer-eff-date" class="field-label">Effective Date <span class="required-star">*</span></label>
-            <input id="cer-eff-date" type="date" class="field-input" formControlName="effectiveDate"
-              [class.field-input--error]="form.get('effectiveDate')?.invalid && form.get('effectiveDate')?.touched" />
+            <cms-date-input inputId="cer-eff-date" formControlName="effectiveDate"
+              [invalid]="!!(form.get('effectiveDate')?.invalid && form.get('effectiveDate')?.touched)"></cms-date-input>
             @if (form.get('effectiveDate')?.pending) {
               <p class="field-hint">Checking…</p>
             } @else if (form.get('effectiveDate')?.invalid && form.get('effectiveDate')?.touched) {

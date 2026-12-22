@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { CmsDateInputComponent } from '../../../../shared/date-input/date-input.component';
 
 export interface AssetDisposeDialogData {
   assetTag: string;
@@ -19,7 +20,7 @@ export interface AssetDisposeDialogResult {
 @Component({
   selector: 'app-asset-dispose-dialog',
   standalone: true,
-  imports: [FormsModule, MatDialogModule, MatButtonModule],
+  imports: [FormsModule, MatDialogModule, MatButtonModule, CmsDateInputComponent],
   template: `
     <h2 mat-dialog-title>Dispose Asset</h2>
     <mat-dialog-content class="ad-dispose-content">
@@ -35,7 +36,7 @@ export interface AssetDisposeDialogResult {
       </div>
       <div class="field-group">
         <label class="field-label">Disposal Date</label>
-        <input type="date" class="field-input" [(ngModel)]="disposalDate" aria-label="Disposal date" />
+        <cms-date-input [(ngModel)]="disposalDate" ariaLabel="Disposal date"></cms-date-input>
       </div>
     </mat-dialog-content>
     <mat-dialog-actions align="end">

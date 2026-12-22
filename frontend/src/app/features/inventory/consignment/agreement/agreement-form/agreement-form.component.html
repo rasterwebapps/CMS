@@ -77,8 +77,8 @@
 
               <div class="field-group">
                 <label for="ca-start" class="field-label">Start Date <span class="required-star">*</span></label>
-                <input id="ca-start" type="date" class="field-input" formControlName="startDate"
-                  [class.field-input--error]="form.get('startDate')?.invalid && form.get('startDate')?.touched" />
+                <cms-date-input inputId="ca-start" formControlName="startDate"
+                  [invalid]="!!(form.get('startDate')?.invalid && form.get('startDate')?.touched)"></cms-date-input>
                 @if (form.get('startDate')?.invalid && form.get('startDate')?.touched) {
                   <p class="field-error">{{ getErrorMessage('startDate') }}</p>
                 }
@@ -86,7 +86,7 @@
 
               <div class="field-group">
                 <label for="ca-end" class="field-label">End Date</label>
-                <input id="ca-end" type="date" class="field-input" formControlName="endDate" placeholder="Leave blank for open-ended" />
+                <cms-date-input inputId="ca-end" formControlName="endDate"></cms-date-input>
               </div>
             </div>
 

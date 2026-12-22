@@ -96,12 +96,44 @@
               }
             </div>
 
-            <div class="field-group" style="margin-top: 12px;">
+            <div class="field-group">
               <label for="course-status" class="field-label">Status</label>
               <select id="course-status" class="field-select" formControlName="isActive">
                 <option [ngValue]="true">Active</option>
                 <option [ngValue]="false">Inactive</option>
               </select>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="course-cert-code" class="field-label">Certificate Code</label>
+                <input id="course-cert-code" class="field-input" formControlName="certificateCode"
+                  placeholder="e.g., B.Sc.(N)" autocomplete="off" />
+                <p class="field-hint">Used in TC &amp; CCC numbers (e.g. SKSCON/B.Sc.(N)/TC-2026/...)</p>
+              </div>
+
+              <div class="field-group">
+                <label for="course-cert-duration" class="field-label">Certificate Duration (Years)</label>
+                <input id="course-cert-duration" type="number" min="1" max="10" class="field-input"
+                  formControlName="certificateDurationYears" placeholder="Defaults to Program duration" />
+                <p class="field-hint">Optional override (e.g. 2 for Post Basic B.Sc.)</p>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="course-cert-short" class="field-label">Certificate Short Name</label>
+                <input id="course-cert-short" class="field-input" formControlName="certificateShortName"
+                  placeholder="e.g., B.Sc. Nursing" autocomplete="off" />
+                <p class="field-hint">Printed on TC Field 07 &amp; CCC (exact casing preserved)</p>
+              </div>
+
+              <div class="field-group">
+                <label for="course-cert-full" class="field-label">Certificate Full Name</label>
+                <input id="course-cert-full" class="field-input" formControlName="certificateFullName"
+                  placeholder="e.g., Bachelor of Science in Nursing" autocomplete="off" />
+                <p class="field-hint">Formal degree title printed in Course Completion Certificate</p>
+              </div>
             </div>
           </div>
 

@@ -11,6 +11,7 @@ import { ToastService } from '../../../../../core/toast/toast.service';
 import { scrollToFirstInvalid } from '../../../../../shared/utils/scroll-to-invalid';
 import { cmsFieldError } from '../../../../../shared/validators/cms-validators';
 import { CmsProductPickerComponent } from '../../../../../shared/product-picker/product-picker.component';
+import { CmsDateInputComponent } from '../../../../../shared/date-input/date-input.component';
 
 @Component({
   selector: 'app-rate-contract-form',
@@ -21,6 +22,7 @@ import { CmsProductPickerComponent } from '../../../../../shared/product-picker/
     MatButtonModule,
     MatProgressSpinnerModule,
     CmsProductPickerComponent,
+    CmsDateInputComponent,
   ],
   templateUrl: './rate-contract-form.component.html',
   styleUrl: './rate-contract-form.component.scss',

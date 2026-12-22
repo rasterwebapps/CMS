@@ -8,6 +8,7 @@ import { Faculty } from '../../faculty/faculty.model';
 import { FacultyAbsenceService } from '../faculty-absence.service';
 import { AffectedSession, FacultyAbsence, SubstituteCandidate } from '../faculty-absence.model';
 import { ToastService } from '../../../core/toast/toast.service';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 /**
  * Mark-absent + find-substitute flow, as a flyout over the Faculty Absence list — was previously
@@ -18,7 +19,7 @@ import { ToastService } from '../../../core/toast/toast.service';
 @Component({
   selector: 'app-mark-absence-flyout',
   standalone: true,
-  imports: [FormsModule, MatButtonModule, MatProgressSpinnerModule, CmsFlyoutPanelComponent],
+  imports: [FormsModule, MatButtonModule, MatProgressSpinnerModule, CmsFlyoutPanelComponent, CmsDateInputComponent],
   templateUrl: './mark-absence-flyout.component.html',
   styleUrl: './mark-absence-flyout.component.scss',
 })

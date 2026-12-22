@@ -21,6 +21,7 @@ import { TIMETABLE_VIEW_TOUR, TIMETABLE_VIEW_FLOW_MAP } from '../../../shared/to
 import { CmsInfiniteSelectComponent } from '../../../shared/infinite-select/infinite-select.component';
 import { InfiniteSelectValue } from '../../../shared/infinite-select/infinite-select.model';
 import { staticOptionsFetchPage } from '../../../shared/infinite-select/infinite-select.utils';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 export type TimetableViewMode = 'week' | 'dateWise' | 'day';
 
@@ -45,7 +46,7 @@ function addDays(iso: string, days: number): string {
 @Component({
   selector: 'app-timetable-view',
   standalone: true,
-  imports: [FormsModule, MatProgressSpinnerModule, MatDialogModule, CmsWeekGridComponent, CmsWeekNavigatorComponent, CmsDayAgendaComponent, CmsTourButtonComponent, CmsInfiniteSelectComponent],
+  imports: [FormsModule, MatProgressSpinnerModule, MatDialogModule, CmsWeekGridComponent, CmsWeekNavigatorComponent, CmsDayAgendaComponent, CmsTourButtonComponent, CmsInfiniteSelectComponent, CmsDateInputComponent],
   templateUrl: './timetable-view.component.html',
   styleUrl: './timetable-view.component.scss',
 })

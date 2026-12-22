@@ -49,8 +49,8 @@
 
               <div class="field-group">
                 <label for="stu-admission" class="field-label">Admission Date <span class="required-star">*</span></label>
-                <input id="stu-admission" type="date" class="field-input" formControlName="admissionDate"
-                  [class.field-input--error]="form.get('admissionDate')?.invalid && form.get('admissionDate')?.touched" />
+                <cms-date-input inputId="stu-admission" formControlName="admissionDate"
+                  [invalid]="!!(form.get('admissionDate')?.invalid && form.get('admissionDate')?.touched)" />
                 @if (form.get('admissionDate')?.invalid && form.get('admissionDate')?.touched) {
                   <p class="field-error">{{ getErrorMessage('admissionDate') }}</p>
                 }
@@ -223,7 +223,7 @@
             <div class="field-row">
               <div class="field-group">
                 <label for="stu-dob" class="field-label">Date of Birth</label>
-                <input id="stu-dob" type="date" class="field-input" formControlName="dateOfBirth" />
+                <cms-date-input inputId="stu-dob" formControlName="dateOfBirth" />
               </div>
 
               <div class="field-group">

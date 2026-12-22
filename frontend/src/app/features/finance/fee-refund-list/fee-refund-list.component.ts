@@ -39,6 +39,7 @@ import { ColumnPickerState, CmsColumnPickerComponent } from '../../../shared/col
 
 import { ColumnResizeDirective, CmsWrapTextToggleComponent } from '../../../shared/column-resize';
 import { CmsInfiniteSelectComponent } from '../../../shared/infinite-select/infinite-select.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { InfiniteSelectValue } from '../../../shared/infinite-select/infinite-select.model';
 import { staticOptionsFetchPage } from '../../../shared/infinite-select/infinite-select.utils';
 type PanelMode = 'view' | 'approve' | 'reject';
@@ -67,7 +68,7 @@ const SORT_FIELD_MAP: Record<string, string> = {
     CmsRowActionButtonComponent, CmsTypeBadgeComponent, CmsColumnPickerComponent, ColumnResizeDirective, CmsWrapTextToggleComponent,
     MatTableModule, MatPaginatorModule, MatSortModule,
     MatTooltipModule, MatProgressSpinnerModule,
-    CmsIconViewComponent, CmsInfiniteSelectComponent,
+    CmsIconViewComponent, CmsInfiniteSelectComponent, CmsDateInputComponent,
   ],
   templateUrl: './fee-refund-list.component.html',
   styleUrl: './fee-refund-list.component.scss',

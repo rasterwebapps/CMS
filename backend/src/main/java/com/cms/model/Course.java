@@ -45,6 +45,18 @@ public class Course {
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
 
+    @Column(name = "certificate_full_name", length = 200)
+    private String certificateFullName;
+
+    @Column(name = "certificate_short_name", length = 100)
+    private String certificateShortName;
+
+    @Column(name = "certificate_code", length = 30)
+    private String certificateCode;
+
+    @Column(name = "certificate_duration_years")
+    private Integer certificateDurationYears;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -117,6 +129,38 @@ public class Course {
 
     public void setRollNumberCode(String rollNumberCode) {
         this.rollNumberCode = rollNumberCode;
+    }
+
+    public String getCertificateFullName() {
+        return certificateFullName;
+    }
+
+    public void setCertificateFullName(String certificateFullName) {
+        this.certificateFullName = certificateFullName;
+    }
+
+    public String getCertificateShortName() {
+        return certificateShortName;
+    }
+
+    public void setCertificateShortName(String certificateShortName) {
+        this.certificateShortName = certificateShortName;
+    }
+
+    public String getCertificateCode() {
+        return certificateCode;
+    }
+
+    public void setCertificateCode(String certificateCode) {
+        this.certificateCode = certificateCode;
+    }
+
+    public Integer getCertificateDurationYears() {
+        return certificateDurationYears;
+    }
+
+    public void setCertificateDurationYears(Integer certificateDurationYears) {
+        this.certificateDurationYears = certificateDurationYears;
     }
 
     public Instant getCreatedAt() {

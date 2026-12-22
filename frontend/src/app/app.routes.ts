@@ -1535,6 +1535,14 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'certificates',
+    canActivate: withPermission('CERTIFICATE_VIEW'),
+    loadComponent: () =>
+      import('./features/certificates/certificate-list/certificate-list.component').then(
+        (m) => m.CertificateListComponent
+      ),
+  },
+  {
     path: 'attendance',
     canActivate: withPermission('ATTENDANCE_VIEW', 'ATTENDANCE_MANAGE'),
     loadComponent: () =>

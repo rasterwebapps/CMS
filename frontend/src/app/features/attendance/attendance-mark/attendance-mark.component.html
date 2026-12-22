@@ -7,7 +7,7 @@
       <div class="form-row">
         <div class="field-group">
           <label for="am-date" class="field-label">Date <span class="field-required">*</span></label>
-          <input id="am-date" class="field-input" type="date" formControlName="date" [class.field-input--error]="form.get('date')?.invalid && form.get('date')?.touched" />
+          <cms-date-input inputId="am-date" formControlName="date" [invalid]="!!(form.get('date')?.invalid && form.get('date')?.touched)" />
           @if (form.get('date')?.invalid && form.get('date')?.touched) {
             <p class="field-error">Date is required</p>
           }

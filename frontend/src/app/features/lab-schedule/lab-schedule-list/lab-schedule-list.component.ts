@@ -28,6 +28,7 @@ import { InfiniteSelectValue } from '../../../shared/infinite-select/infinite-se
 import { staticOptionsFetchPage } from '../../../shared/infinite-select/infinite-select.utils';
 import { RescheduleModalComponent } from '../../timetable/reschedule/reschedule-modal.component';
 import { StaffSwapModalComponent } from '../../timetable/staff-swap-modal/staff-swap-modal.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 function todayIso(): string {
   const d = new Date();
@@ -47,6 +48,7 @@ function todayIso(): string {
     FormsModule, MatTableModule, MatPaginatorModule,
     MatProgressSpinnerModule, MatDialogModule, MatTooltipModule,
     CmsColumnPickerComponent, ColumnResizeDirective, CmsWrapTextToggleComponent,
+    CmsDateInputComponent,
   ],
   templateUrl: './lab-schedule-list.component.html',
   styleUrl: './lab-schedule-list.component.scss',

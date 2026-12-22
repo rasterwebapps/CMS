@@ -52,6 +52,7 @@ import com.cms.model.TermBillingSchedule;
 import com.cms.model.FeeDemand;
 import com.cms.model.enums.AdmissionCategory;
 import com.cms.model.enums.DemandStatus;
+import com.cms.model.enums.CertificateStatus;
 import com.cms.model.enums.DocumentType;
 import com.cms.model.enums.DocumentVerificationStatus;
 import com.cms.model.enums.EnrollmentStatus;
@@ -69,6 +70,7 @@ import com.cms.repository.LibraryIssueRepository;
 import com.cms.repository.RoomAllocationRepository;
 import com.cms.repository.StudentAdmissionCategoryHistoryRepository;
 import com.cms.repository.StudentBoardingStatusSwitchRepository;
+import com.cms.repository.StudentCertificateRepository;
 import com.cms.repository.StudentProgramTransferRepository;
 import com.cms.repository.StudentRepository;
 import com.cms.repository.StudentTermEnrollmentRepository;
@@ -100,6 +102,9 @@ public class StudentService {
     private final FeeFinalizationService feeFinalizationService;
     private final StudentAdmissionCategoryHistoryRepository admissionCategoryHistoryRepository;
     private final AuditLogService auditLogService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StudentCertificateRepository studentCertificateRepository;
 
     private static final List<IssueStatus> ACTIVE_ISSUE_STATUSES =
         List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE);
@@ -495,6 +500,16 @@ public class StudentService {
 
         if (request.status() != null) {
             StudentStatus newStatus = request.status();
+            if ((student.getStatus() == StudentStatus.GRADUATED
+                        || student.getStatus() == StudentStatus.WITHDRAWN
+                        || student.getStatus() == StudentStatus.EXPELLED)
+                    && newStatus != student.getStatus()
+                    && studentCertificateRepository != null
+                    && studentCertificateRepository.existsByStudentIdAndStatus(id, CertificateStatus.ISSUED)) {
+                throw new IllegalStateException(
+                    "Cannot change student status from " + student.getStatus()
+                    + " — student has an active issued Transfer or Course Completion Certificate. Cancel the certificate first.");
+            }
             if (newStatus != StudentStatus.ACTIVE && newStatus != StudentStatus.ON_LEAVE) {
                 long activeIssues = libraryIssueRepository.countByStudentIdAndStatusIn(id, ACTIVE_ISSUE_STATUSES);
                 if (activeIssues > 0) {

@@ -6,6 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { InrPipe } from '../../../../shared/pipes/inr.pipe';
 import { AppDatePipe } from '../../../../shared/pipes/app-date.pipe';
+import { CmsDateInputComponent } from '../../../../shared/date-input/date-input.component';
 import { ToastService } from '../../../../core/toast/toast.service';
 import { PermissionService } from '../../../../core/permissions/permission.service';
 import {
@@ -44,7 +45,7 @@ const STATUS_CHIPS = [
 @Component({
   selector: 'app-instrument-register',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MatCheckboxModule, InrPipe, AppDatePipe],
+  imports: [CommonModule, FormsModule, RouterLink, MatCheckboxModule, InrPipe, AppDatePipe, CmsDateInputComponent],
   templateUrl: './instrument-register.component.html',
   styleUrl: './instrument-register.component.scss',
 })

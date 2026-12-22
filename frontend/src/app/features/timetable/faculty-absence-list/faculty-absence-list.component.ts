@@ -16,6 +16,7 @@ import { ToastService } from '../../../core/toast/toast.service';
 import { FacultyAbsenceService } from '../faculty-absence.service';
 import { FacultyAbsenceListItem } from '../faculty-absence.model';
 import { MarkAbsenceFlyoutComponent } from '../mark-absence-flyout/mark-absence-flyout.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 
 const DEFAULT_PAGE_SIZE = 25;
 const today = (): string => new Date().toISOString().slice(0, 10);
@@ -29,7 +30,7 @@ const today = (): string => new Date().toISOString().slice(0, 10);
   standalone: true,
   imports: [
     FormsModule, MatTableModule, MatSortModule, MatPaginatorModule, MatProgressSpinnerModule,
-    CmsEmptyStateComponent, CmsRowActionButtonComponent, CmsTourButtonComponent, MarkAbsenceFlyoutComponent,
+    CmsEmptyStateComponent, CmsRowActionButtonComponent, CmsTourButtonComponent, MarkAbsenceFlyoutComponent, CmsDateInputComponent,
   ],
   templateUrl: './faculty-absence-list.component.html',
   styleUrl: './faculty-absence-list.component.scss',

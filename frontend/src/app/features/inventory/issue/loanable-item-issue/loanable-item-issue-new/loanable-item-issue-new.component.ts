@@ -8,6 +8,7 @@ import { LoanableItemIssueCreateRequest } from '../loanable-item-issue.model';
 import { InventoryLocationService } from '../../../location/inventory-location.service';
 import { InventoryLocation } from '../../../location/inventory-location.model';
 import { CmsProductPickerComponent } from '../../../../../shared/product-picker/product-picker.component';
+import { CmsDateInputComponent } from '../../../../../shared/date-input/date-input.component';
 import { ToastService } from '../../../../../core/toast/toast.service';
 import { scrollToFirstInvalid } from '../../../../../shared/utils/scroll-to-invalid';
 import { cmsFieldError } from '../../../../../shared/validators/cms-validators';
@@ -21,6 +22,7 @@ import { cmsFieldError } from '../../../../../shared/validators/cms-validators';
     MatButtonModule,
     MatProgressSpinnerModule,
     CmsProductPickerComponent,
+    CmsDateInputComponent,
   ],
   templateUrl: './loanable-item-issue-new.component.html',
   styleUrl: './loanable-item-issue-new.component.scss',

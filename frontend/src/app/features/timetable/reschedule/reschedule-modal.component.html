@@ -9,10 +9,8 @@
 
   <div class="field-group">
     <label class="field-label" for="rsm-date">New Date</label>
-    <input
-      id="rsm-date"
-      class="field-input"
-      type="date"
+    <cms-date-input
+      inputId="rsm-date"
       [(ngModel)]="targetDate"
       (ngModelChange)="onTargetChanged()"
       [min]="dateMin"

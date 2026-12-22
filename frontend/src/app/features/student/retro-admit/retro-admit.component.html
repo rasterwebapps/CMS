@@ -167,12 +167,12 @@
 
             <div class="field-group">
               <label class="field-label">Admission Date <span class="required-star">*</span></label>
-              <input type="date" class="field-input" formControlName="admissionDate" [max]="today" />
+              <cms-date-input formControlName="admissionDate" [max]="today" />
             </div>
 
             <div class="field-group">
               <label class="field-label">Application Date <span class="required-star">*</span></label>
-              <input type="date" class="field-input" formControlName="applicationDate" [max]="today" />
+              <cms-date-input formControlName="applicationDate" [max]="today" />
             </div>
 
             <div class="field-group">
@@ -250,7 +250,7 @@
             </div>
             <div class="field-group">
               <label class="field-label">Date of Birth <span class="required-star">*</span></label>
-              <input type="date" class="field-input" formControlName="dateOfBirth" [max]="today" />
+              <cms-date-input formControlName="dateOfBirth" [max]="today" />
             </div>
             <div class="field-group">
               <label class="field-label">Gender <span class="required-star">*</span></label>
@@ -406,7 +406,7 @@
             </div>
             <div class="field-group">
               <label class="field-label">Declaration Date</label>
-              <input type="date" class="field-input" formControlName="declarationDate" [max]="today" />
+              <cms-date-input formControlName="declarationDate" [max]="today" />
             </div>
           </div>
         </div>
@@ -616,7 +616,7 @@
                 <tbody>
                   @for (pg of paymentRows(); track $index) {
                     <tr [formGroup]="pg">
-                      <td><input type="date" class="la-pt-input" formControlName="paymentDate" [max]="today" /></td>
+                      <td><cms-date-input size="compact" formControlName="paymentDate" [max]="today" /></td>
                       <td><input type="number" class="la-pt-input la-pt-input--right" formControlName="amount" min="0.01" step="0.01" placeholder="0.00" /></td>
                       <td>
                         <select class="la-pt-input" formControlName="paymentMode">

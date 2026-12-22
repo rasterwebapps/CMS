@@ -11,6 +11,7 @@ import { PurchaseOrder } from '../../../procurement/purchase-order/purchase-orde
 import { ToastService } from '../../../../../core/toast/toast.service';
 import { scrollToFirstInvalid } from '../../../../../shared/utils/scroll-to-invalid';
 import { cmsFieldError } from '../../../../../shared/validators/cms-validators';
+import { CmsDateInputComponent } from '../../../../../shared/date-input/date-input.component';
 
 const RECEIVABLE_STATUSES = ['ORDERED', 'IN_PROGRESS', 'PARTIALLY_COMPLETED'];
 
@@ -22,6 +23,7 @@ const RECEIVABLE_STATUSES = ['ORDERED', 'IN_PROGRESS', 'PARTIALLY_COMPLETED'];
     ReactiveFormsModule,
     MatButtonModule,
     MatProgressSpinnerModule,
+    CmsDateInputComponent,
   ],
   templateUrl: './goods-receipt-new.component.html',
   styleUrl: './goods-receipt-new.component.scss',

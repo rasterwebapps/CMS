@@ -15,6 +15,7 @@ import { TourService } from '../../../shared/tour/tour.service';
 import { EQUIPMENT_FORM_TOUR, EQUIPMENT_FORM_FLOW_MAP } from '../../../shared/tour/tours/equipment.tours';
 import { CmsPreviewCardComponent } from '../../../shared/preview-card/preview-card.component';
 import { CmsTipsCardComponent, CmsTip } from '../../../shared/tips-card/tips-card.component';
+import { CmsDateInputComponent } from '../../../shared/date-input/date-input.component';
 import { scrollToFirstInvalid } from '../../../shared/utils/scroll-to-invalid';
 import { noConsecutiveSpaces, noInternalSpaces, trimmedMinLength, cmsFieldError, stripSpaces } from '../../../shared/validators/cms-validators';
 
@@ -24,7 +25,7 @@ import { noConsecutiveSpaces, noInternalSpaces, trimmedMinLength, cmsFieldError,
   imports: [
     RouterLink, ReactiveFormsModule,
     MatButtonModule, MatIconModule, MatProgressSpinnerModule,
-    CmsTourButtonComponent, CmsPreviewCardComponent, CmsTipsCardComponent,
+    CmsTourButtonComponent, CmsPreviewCardComponent, CmsTipsCardComponent, CmsDateInputComponent,
   ],
   templateUrl: './equipment-form.component.html',
   styleUrl: './equipment-form.component.scss',

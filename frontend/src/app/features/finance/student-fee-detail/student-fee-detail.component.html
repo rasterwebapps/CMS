@@ -59,8 +59,11 @@
           <div class="form-row">
             <div class="field-group">
               <label class="field-label" for="pen-date">Payment Date <span class="field-required">*</span></label>
-              <input id="pen-date" class="field-input" type="date" formControlName="paymentDate"
-                     [class.field-input--error]="penaltyForm.get('paymentDate')?.invalid && penaltyForm.get('paymentDate')?.touched" />
+              <cms-date-input
+                inputId="pen-date"
+                formControlName="paymentDate"
+                [invalid]="!!(penaltyForm.get('paymentDate')?.invalid && penaltyForm.get('paymentDate')?.touched)"
+              />
             </div>
             <div class="field-group">
               <label class="field-label" for="pen-mode">Mode <span class="field-required">*</span></label>
@@ -517,8 +520,11 @@
             <div class="form-row">
               <div class="field-group">
                 <label class="field-label">Payment Date <span class="field-required">*</span></label>
-                <input class="field-input" type="date" formControlName="paymentDate"
-                       [class.field-input--error]="form.get('paymentDate')?.invalid && form.get('paymentDate')?.touched" />
+                <cms-date-input
+                  formControlName="paymentDate"
+                  [invalid]="!!(form.get('paymentDate')?.invalid && form.get('paymentDate')?.touched)"
+                  ariaLabel="Payment Date"
+                />
                 @if (form.get('paymentDate')?.invalid && form.get('paymentDate')?.touched) {
                   <p class="field-error">Date is required</p>
                 }
@@ -596,7 +602,10 @@
               <div class="form-row">
                 <div class="field-group">
                   <label class="field-label">Instrument Date <span class="field-required">*</span></label>
-                  <input class="field-input" type="date" formControlName="instrumentDate" />
+                  <cms-date-input
+                    formControlName="instrumentDate"
+                    ariaLabel="Instrument Date"
+                  />
                 </div>
                 <div class="field-group">
                   <label class="field-label">Drawer / Account Holder Name <span class="field-required">*</span></label>

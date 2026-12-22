@@ -1,0 +1,51 @@
+package com.cms.dto.certificate;
+
+import java.time.Instant;
+import java.time.LocalDate;
+
+import com.cms.model.enums.CertificateStatus;
+import com.cms.model.enums.CertificateType;
+
+public record CertificateResponse(
+    Long id,
+    Long studentId,
+    String studentName,
+    String admissionNumber,
+    String universityRegistrationNumber,
+    String courseName,
+    String cohortName,
+    CertificateType certificateType,
+    String certificateNumber,
+    int version,
+    CertificateStatus status,
+    Long previousCertificateId,
+    LocalDate courseStartDate,
+    String courseStartDateSource,
+    LocalDate dateOfLeaving,
+    LocalDate issueDate,
+    String conductAndCharacter,
+    String reasonForLeaving,
+    String promotionQualification,
+    boolean dateOverridden,
+    String dateOverrideReason,
+    String dateOverriddenBy,
+    boolean clearancePassed,
+    String clearanceOverrideReason,
+    String clearanceRequestedBy,
+    String clearanceApprovedBy,
+    String reissueReason,
+    String reissueRequestedBy,
+    String reissueApprovedBy,
+    String firstPrintedBy,
+    Instant firstPrintedAt,
+    int reprintCount,
+    String lastReprintedBy,
+    Instant lastReprintedAt,
+    String issuedBy,
+    Instant issuedAt,
+    String supersededBy,
+    Instant supersededAt,
+    String cancelledBy,
+    Instant cancelledAt,
+    String cancellationReason
+) {}
